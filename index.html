@@ -1,0 +1,1181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>PTO Tracker — Walton Roberts</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+:root{
+  --red:#C0392B;--red2:#A93226;--redl:#FAEEE8;--redt:#8B1A1A;
+  --grn:#3B6D11;--grnl:#EAF3DE;--amb:#854F0B;--ambl:#FAEEDA;
+  --ink:#1a1a1a;--ink2:#555;--ink3:#999;
+  --bg:#ffffff;--bg2:#f5f5f4;--bg3:#eeede9;
+  --bdr:rgba(0,0,0,.1);--bdr2:rgba(0,0,0,.18);
+  --sidebar:224px;--font:'Helvetica Neue',Arial,sans-serif;--mono:'SF Mono','Fira Mono',monospace
+}
+@media(prefers-color-scheme:dark){
+  :root{--ink:#f0ede8;--ink2:#aaa;--ink3:#666;--bg:#1c1c1e;--bg2:#2c2c2e;--bg3:#3a3a3c;--bdr:rgba(255,255,255,.1);--bdr2:rgba(255,255,255,.2);--redl:#3d1a18;--redt:#f09595;--grnl:#1a3010;--ambl:#2d1f08}
+}
+.shell{display:flex;height:100vh;height:100dvh;overflow:hidden;font-family:var(--font)}
+.sidebar{width:var(--sidebar);flex-shrink:0;background:var(--bg2);border-right:0.5px solid var(--bdr);display:flex;flex-direction:column;overflow:hidden}
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+.topbar{padding:13px 20px 10px;border-bottom:0.5px solid var(--bdr);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;background:var(--bg);gap:10px}
+.content{flex:1;overflow-y:auto;padding:20px;background:var(--bg)}
+.sidebar-top{padding:16px 14px 12px;border-bottom:0.5px solid var(--bdr)}
+.sidebar-top h1{font-size:15px;font-weight:600;color:var(--ink);letter-spacing:-.3px}
+.sidebar-top p{font-size:10px;color:var(--ink3);font-family:var(--mono);margin-top:2px}
+.nav-list{padding:8px 6px;flex:1;overflow-y:auto}
+.nav-item{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:500;color:var(--ink2);border:none;background:none;width:100%;text-align:left;transition:background .12s,color .12s;margin-bottom:1px}
+.nav-item svg{width:15px;height:15px;flex-shrink:0;opacity:.7}
+.nav-item:hover{background:var(--bg3);color:var(--ink)}
+.nav-item.on{background:var(--red);color:#fff}.nav-item.on svg{opacity:1}
+.sidebar-bottom{padding:10px 8px;border-top:0.5px solid var(--bdr)}
+.bal-widget{background:var(--red);border-radius:10px;padding:12px 14px}
+.bw-lbl{font-size:9px;color:rgba(255,255,255,.7);font-family:var(--mono);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px;display:flex;align-items:center;gap:5px}
+.bw-val{font-size:26px;font-weight:600;color:#fff;line-height:1}
+.bw-sub{font-size:10px;color:rgba(255,255,255,.6);margin-top:3px;font-family:var(--mono)}
+.sync-dot{width:7px;height:7px;border-radius:50%;background:#f39c12;flex-shrink:0;transition:background .3s}
+.sync-dot.synced{background:#2ecc71}
+.page-title{font-size:16px;font-weight:600;color:var(--ink);letter-spacing:-.3px;white-space:nowrap}
+.topbar-right{display:flex;gap:7px;align-items:center;flex-wrap:nowrap}
+.btn-primary{background:var(--red);color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap;display:flex;align-items:center;gap:5px}
+.btn-primary:hover{background:var(--red2)}
+.btn-ghost{background:none;border:0.5px solid var(--bdr2);border-radius:8px;padding:7px 12px;font-size:12px;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.btn-ghost:hover{background:var(--bg2)}
+.btn-sm{padding:6px 11px;font-size:11px;border-radius:7px}
+.btn-icon{background:none;border:0.5px solid var(--bdr2);border-radius:8px;padding:7px 9px;cursor:pointer;color:var(--ink2);display:flex;align-items:center;gap:5px;font-size:11px;font-family:var(--mono);white-space:nowrap}
+.btn-icon:hover{background:var(--bg2)}
+.btn-icon svg{width:14px;height:14px}
+.panel{display:none}.panel.on{display:block}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.mc{background:var(--bg2);border-radius:10px;padding:13px 15px}
+.mc .lbl{font-size:10px;color:var(--ink2);font-family:var(--mono);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.mc .val{font-size:21px;font-weight:600;color:var(--ink);line-height:1}
+.mc .sub{font-size:10px;color:var(--ink3);margin-top:3px;font-family:var(--mono)}
+.mc.warn{background:var(--ambl)}.mc.warn .val{color:var(--amb)}
+.sec{font-size:10px;font-weight:600;color:var(--ink2);text-transform:uppercase;letter-spacing:.7px;font-family:var(--mono);margin-bottom:8px;margin-top:18px}
+.sec:first-child{margin-top:0}
+.chart-wrap{position:relative;width:100%;height:210px;margin-bottom:14px}
+.chart-toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px}
+.legend{display:flex;gap:10px;flex-wrap:wrap}
+.leg{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--ink2);font-family:var(--mono)}
+.leg-sq{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+.proj-pill{display:inline-flex;align-items:center;gap:5px;background:var(--bg2);border:0.5px solid var(--bdr2);border-radius:7px;padding:4px 9px;font-size:10px;font-family:var(--mono);color:var(--ink2)}
+.proj-pill strong{color:var(--ink);font-weight:600}
+.alert{padding:9px 13px;border-radius:8px;font-size:11px;font-family:var(--mono);margin-bottom:8px;border-left:3px solid transparent;line-height:1.6}
+.alert.warn{background:var(--ambl);color:var(--amb);border-color:#EF9F27}
+.alert.danger{background:var(--redl);color:var(--redt);border-color:var(--red)}
+.alert.ok{background:var(--grnl);color:var(--grn);border-color:#97C459}
+.alert.info{background:#e6f1fb;color:#185FA5;border-color:#378ADD}
+@media(prefers-color-scheme:dark){.alert.info{background:#0c2a3d;color:#85B7EB}}
+.trips-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(182px,1fr));gap:9px;margin-bottom:14px}
+.tc{background:var(--bg);border:0.5px solid var(--bdr);border-radius:12px;padding:13px 13px 11px;position:relative;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.tc:hover{border-color:var(--bdr2);box-shadow:0 2px 8px rgba(0,0,0,.07)}
+.tc-bar{position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:0 2px 2px 0}
+.tc-bar.approved{background:var(--red)}.tc-bar.requested{background:#EF9F27}.tc-bar.tentative{background:#aaa}.tc-bar.past{background:#ddd}
+.tc-edit{position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:6px;background:var(--bg2);display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .15s}
+.tc:hover .tc-edit{opacity:1}
+.tc-badge{display:inline-block;font-size:9px;font-family:var(--mono);padding:2px 6px;border-radius:4px;margin-bottom:4px;font-weight:500}
+.badge-approved{background:var(--redl);color:var(--redt)}.badge-requested{background:var(--ambl);color:var(--amb)}.badge-tentative{background:var(--bg2);color:var(--ink2)}.badge-past{background:var(--bg2);color:var(--ink3)}
+.tc-name{font-size:13px;font-weight:600;color:var(--ink);margin-bottom:2px;padding-right:26px}
+.tc-dates{font-size:10px;color:var(--ink2);font-family:var(--mono);margin-bottom:9px}
+.tc-stats{display:flex;gap:10px}
+.tc-stat .n{font-size:15px;font-weight:600;color:var(--ink)}.tc-stat .u{font-size:9px;color:var(--ink3);font-family:var(--mono)}
+.tc-adjusted{font-size:10px;font-family:var(--mono);color:var(--amb);margin-top:4px}
+.weather-strip{display:flex;gap:5px;margin-top:8px;padding-top:8px;border-top:0.5px solid var(--bdr);flex-wrap:wrap}
+.wx-day{text-align:center;font-size:9px;font-family:var(--mono);color:var(--ink2);min-width:32px}
+.wx-day .wx-temp{color:var(--ink);font-weight:600;font-size:10px}
+.wx-loading{font-size:10px;font-family:var(--mono);color:var(--ink3);margin-top:6px;padding-top:6px;border-top:0.5px solid var(--bdr)}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:900px){.two-col{grid-template-columns:1fr}}
+.card{background:var(--bg);border:0.5px solid var(--bdr);border-radius:12px;padding:18px;margin-bottom:12px}
+.card h3{font-size:13px;font-weight:600;color:var(--ink);margin-bottom:13px}
+.form-row{display:grid;grid-template-columns:130px 1fr;gap:10px;align-items:center;margin-bottom:9px}
+.form-row label{font-size:10px;color:var(--ink2);font-family:var(--mono);text-transform:uppercase;letter-spacing:.4px}
+.form-row input,.form-row select{font-family:var(--mono);font-size:12px;padding:7px 9px;border:0.5px solid var(--bdr2);border-radius:7px;background:var(--bg);color:var(--ink);width:100%}
+.form-row input:focus,.form-row select:focus{outline:2px solid var(--red);border-color:transparent}
+.sim-res{background:var(--bg2);border-radius:9px;padding:13px;margin-top:11px}
+.sim-rg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:9px}
+.sim-ri label{font-size:10px;color:var(--ink2);font-family:var(--mono);display:block;margin-bottom:2px}
+.sim-ri .v{font-size:17px;font-weight:600}
+.v.g{color:var(--grn)}.v.y{color:var(--amb)}.v.r{color:var(--red)}
+.verdict{font-size:11px;color:var(--ink2);font-family:var(--mono);line-height:1.6;padding-top:9px;border-top:0.5px solid var(--bdr)}
+.cal-ctrl{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.cal-nav{background:none;border:0.5px solid var(--bdr2);border-radius:7px;width:32px;height:32px;cursor:pointer;font-size:16px;color:var(--ink2);display:flex;align-items:center;justify-content:center}
+.cal-nav:hover{background:var(--bg2)}
+.cal-mth{font-size:15px;font-weight:600;color:var(--ink);flex:1}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.cal-dow{font-size:10px;font-family:var(--mono);color:var(--ink3);text-align:center;padding:5px 0;font-weight:600}
+.cal-day{min-height:50px;border-radius:8px;padding:5px 6px;font-size:10px;font-family:var(--mono)}
+.cal-day .dn{font-weight:600;line-height:1;margin-bottom:2px;color:var(--ink)}
+.cal-day .dt{font-size:9px;color:var(--ink2);line-height:1.3}
+.cal-day.wknd{background:var(--bg2)}.cal-day.today{outline:2px solid var(--red);outline-offset:-2px}
+.cal-day.hday{background:var(--grnl)}.cal-day.hday .dn{color:var(--grn)}
+.cal-day.pto-ap{background:var(--redl);cursor:pointer}.cal-day.pto-ap .dn{color:var(--redt)}
+.cal-day.pto-rq{background:var(--ambl);cursor:pointer}.cal-day.pto-rq .dn{color:var(--amb)}
+.cal-day.pto-tn{background:var(--bg3);cursor:pointer}
+.cal-day.hday.pto-ap{background:#FFF8DC}
+.cal-leg-row{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
+.cal-leg{display:flex;align-items:center;gap:4px;font-size:10px;font-family:var(--mono);color:var(--ink2)}
+.cal-leg-sq{width:11px;height:11px;border-radius:3px;flex-shrink:0}
+.yr-table{border:0.5px solid var(--bdr);border-radius:10px;overflow:hidden;margin-bottom:14px;overflow-x:auto}
+.yr-row{display:grid;grid-template-columns:65px 1fr 1fr 1fr 1fr 75px;gap:0;border-bottom:0.5px solid var(--bdr);padding:9px 13px;align-items:center;min-width:380px}
+.yr-row.head{font-size:9px;color:var(--ink3);font-family:var(--mono);font-weight:600;text-transform:uppercase;letter-spacing:.5px;background:var(--bg2)}
+.yr-row:last-child{border-bottom:none}
+.yr-yr{font-size:14px;font-weight:600;color:var(--ink)}.yr-num{font-size:12px;color:var(--ink);font-family:var(--mono)}
+.bar-bg{height:4px;background:var(--bg2);border-radius:2px;overflow:hidden;width:100%;margin-top:3px}
+.bar-fill{height:100%;border-radius:2px}
+.tl-wrap{overflow-x:auto;margin-bottom:12px}
+.tl-inner{min-width:540px}
+.tl-month-row{display:flex;margin-bottom:3px;margin-left:108px}
+.tl-month{font-size:9px;font-family:var(--mono);color:var(--ink3);text-align:center;border-right:0.5px solid var(--bdr);padding:2px 0}
+.tl-row{display:flex;height:24px;margin-bottom:3px}
+.tl-label{font-size:10px;font-family:var(--mono);color:var(--ink2);width:108px;flex-shrink:0;line-height:24px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:8px}
+.tl-track{flex:1;position:relative;background:var(--bg2);border-radius:4px;overflow:hidden}
+.tl-seg{position:absolute;top:3px;bottom:3px;border-radius:3px;cursor:pointer}
+.tl-seg:hover{opacity:.75}
+.sett-section{background:var(--bg);border:0.5px solid var(--bdr);border-radius:12px;padding:17px;margin-bottom:12px}
+.sett-section h3{font-size:13px;font-weight:600;color:var(--ink);margin-bottom:13px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sett-row{display:grid;grid-template-columns:170px 1fr;gap:10px;align-items:center;margin-bottom:9px}
+.sett-row label{font-size:10px;font-family:var(--mono);color:var(--ink2);text-transform:uppercase;letter-spacing:.4px}
+.sett-row input,.sett-row select{font-family:var(--mono);font-size:12px;padding:7px 9px;border:0.5px solid var(--bdr2);border-radius:7px;background:var(--bg);color:var(--ink);width:100%}
+.sett-row input:focus{outline:2px solid var(--red);border-color:transparent}
+.sett-hint{font-size:10px;font-family:var(--mono);color:var(--ink3);margin-bottom:9px;margin-top:-5px;line-height:1.5}
+.quick-btns{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.sync-badge{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-family:var(--mono);padding:3px 7px;border-radius:5px}
+.sync-badge.synced{background:var(--grnl);color:var(--grn)}.sync-badge.stale{background:var(--bg2);color:var(--ink3)}
+.sync-status-row{display:flex;align-items:center;gap:8px;font-size:11px;font-family:var(--mono);color:var(--ink2);margin-top:8px;flex-wrap:wrap}
+.log-row{display:grid;grid-template-columns:110px 1fr 55px 30px;gap:8px;align-items:center;padding:8px 0;border-bottom:0.5px solid var(--bdr);font-size:11px;font-family:var(--mono);color:var(--ink2)}
+.log-row:last-child{border-bottom:none}
+.log-del{background:none;border:none;color:var(--ink3);cursor:pointer;font-size:15px;padding:2px 5px;border-radius:4px;width:28px;height:28px;display:flex;align-items:center;justify-content:center}
+.log-del:hover{background:var(--redl);color:var(--red)}
+.rollover-block{margin-bottom:10px}
+.rollover-row{display:flex;justify-content:space-between;font-size:12px;font-family:var(--mono);color:var(--ink2);margin-bottom:4px}
+.rollover-note{font-size:10px;font-family:var(--mono);margin-top:3px}
+/* MODAL */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:1000;align-items:center;justify-content:center;padding:20px}
+.modal-overlay.open{display:flex}
+.modal{background:var(--bg);border-radius:16px;width:100%;max-width:460px;padding:22px;position:relative;max-height:92vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.modal h2{font-size:15px;font-weight:600;color:var(--ink);margin-bottom:14px}
+.modal .x{position:absolute;top:14px;right:14px;background:var(--bg2);border:none;font-size:16px;color:var(--ink2);cursor:pointer;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.modal .x:hover{background:var(--bg3)}
+.fld{margin-bottom:11px}
+.fld label{display:block;font-size:10px;font-family:var(--mono);color:var(--ink2);margin-bottom:4px;text-transform:uppercase;letter-spacing:.4px}
+.fld input,.fld select{width:100%;font-family:var(--mono);font-size:12px;padding:8px 10px;border:0.5px solid var(--bdr2);border-radius:8px;background:var(--bg);color:var(--ink)}
+.fld input:focus,.fld select:focus{outline:2px solid var(--red);border-color:transparent}
+.fld-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.m-preview{background:var(--bg2);border-radius:9px;padding:13px;margin:10px 0}
+.m-prev-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:8px}
+.m-prev-item label{font-size:10px;color:var(--ink2);font-family:var(--mono);display:block;margin-bottom:2px}
+.m-prev-item .v{font-size:16px;font-weight:600}
+.m-verdict{font-size:10px;color:var(--ink2);font-family:var(--mono);line-height:1.5;padding-top:8px;border-top:0.5px solid var(--bdr)}
+.m-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.btn-del{background:none;border:0.5px solid var(--bdr2);border-radius:8px;padding:8px 13px;font-size:12px;color:var(--ink2);cursor:pointer}
+.btn-del:hover{background:var(--redl);color:var(--redt)}
+.btn-cancel{background:none;border:0.5px solid var(--bdr2);border-radius:8px;padding:8px 13px;font-size:12px;color:var(--ink2);cursor:pointer}
+.btn-cancel:hover{background:var(--bg2)}
+.adj-section{background:var(--ambl);border-radius:9px;padding:12px;margin:10px 0}
+.adj-title{font-size:11px;font-weight:600;color:var(--amb);margin-bottom:9px;font-family:var(--mono)}
+.adj-row{display:flex;align-items:center;gap:9px;margin-bottom:7px;font-size:11px;font-family:var(--mono);color:var(--ink2)}
+.adj-row input{width:68px;padding:4px 8px;border:0.5px solid var(--bdr2);border-radius:6px;background:var(--bg);font-family:var(--mono);font-size:12px;color:var(--ink)}
+.adj-date{min-width:82px;color:var(--ink);font-weight:500}
+/* CLOUD SYNC MODAL */
+.qr-container{display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px;background:var(--bg2);border-radius:10px;margin-top:12px}
+.qr-container canvas{border-radius:8px;background:#fff;padding:8px}
+.qr-url{font-size:11px;font-family:var(--mono);color:var(--ink2);word-break:break-all;text-align:center;max-width:300px}
+.step{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px}
+.step-num{width:24px;height:24px;border-radius:50%;background:var(--red);color:#fff;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+.step-text{font-size:12px;color:var(--ink2);font-family:var(--mono);line-height:1.6}
+.step-text a{color:var(--red);text-decoration:none}
+.step-text a:hover{text-decoration:underline}
+.step-text strong{color:var(--ink)}
+.cloud-status{display:flex;align-items:center;gap:8px;padding:10px 13px;border-radius:8px;font-size:12px;font-family:var(--mono);margin-bottom:10px}
+.cloud-status.connected{background:var(--grnl);color:var(--grn)}
+.cloud-status.disconnected{background:var(--bg2);color:var(--ink2)}
+.cloud-status.error{background:var(--redl);color:var(--redt)}
+.cloud-status.syncing{background:var(--ambl);color:var(--amb)}
+input[type=checkbox]{accent-color:var(--red);width:14px;height:14px;cursor:pointer}
+/* MOBILE */
+.bottom-nav{display:none}
+@media(max-width:700px){
+  .sidebar{display:none}
+  .shell{flex-direction:column}
+  .content{padding:13px}
+  .topbar{padding:9px 13px 8px}
+  .metrics{grid-template-columns:repeat(2,1fr);gap:8px}
+  .mc .val{font-size:18px}
+  .trips-grid{grid-template-columns:1fr}
+  .two-col{grid-template-columns:1fr}
+  .chart-wrap{height:175px}
+  .yr-row{grid-template-columns:50px 1fr 1fr 1fr}
+  .yr-row div:nth-child(5),.yr-row div:nth-child(6){display:none}
+  .form-row{grid-template-columns:95px 1fr}
+  .sett-row{grid-template-columns:120px 1fr}
+  .bottom-nav{display:flex;position:fixed;bottom:0;left:0;right:0;background:var(--bg);border-top:0.5px solid var(--bdr);z-index:100;padding:5px 0 env(safe-area-inset-bottom,5px)}
+  .content{padding-bottom:78px}
+  .modal-overlay{align-items:flex-end;padding:0}
+  .modal{border-radius:18px 18px 0 0;max-width:100%;max-height:88vh}
+  .cal-day{min-height:44px}
+  .tc-edit{opacity:1}
+}
+.bnav-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 3px;border:none;background:none;cursor:pointer;font-family:var(--font);font-size:9px;color:var(--ink3);transition:color .15s}
+.bnav-item.on{color:var(--red)}
+.bnav-item svg{width:21px;height:21px}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="sidebar-top">
+    <h1>PTO Tracker</h1>
+    <p id="sb-date">--</p>
+  </div>
+  <nav class="nav-list">
+    <button class="nav-item on" data-tab="dashboard" onclick="showTab('dashboard')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Dashboard</button>
+    <button class="nav-item" data-tab="trips" onclick="showTab('trips')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="13" y2="16"/></svg>All Trips</button>
+    <button class="nav-item" data-tab="calendar" onclick="showTab('calendar')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Calendar</button>
+    <button class="nav-item" data-tab="timeline" onclick="showTab('timeline')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/><circle cx="8" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="18" r="2" fill="currentColor"/></svg>Timeline</button>
+    <button class="nav-item" data-tab="simulator" onclick="showTab('simulator')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><polyline points="12 6 12 12 16 14"/></svg>Simulator</button>
+    <button class="nav-item" data-tab="summary" onclick="showTab('summary')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>Year Summary</button>
+    <button class="nav-item" data-tab="settings" onclick="showTab('settings')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings</button>
+  </nav>
+  <div class="sidebar-bottom">
+    <div class="bal-widget">
+      <div class="bw-lbl"><span class="sync-dot" id="sb-dot"></span>Current balance</div>
+      <div class="bw-val" id="sb-bal">--</div>
+      <div class="bw-sub" id="sb-sub">--</div>
+    </div>
+  </div>
+</aside>
+
+<div class="main">
+  <div class="topbar">
+    <div class="page-title" id="page-title">Dashboard</div>
+    <div class="topbar-right">
+      <button class="btn-icon" id="cloud-btn" onclick="openCloudModal()" title="Cloud sync status">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+        <span id="cloud-btn-label">Sync</span>
+      </button>
+      <button class="btn-ghost btn-sm" onclick="showTab('settings')">Settings</button>
+      <button class="btn-primary btn-sm" onclick="openModal(null)">+ Trip</button>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- DASHBOARD -->
+    <div id="tab-dashboard" class="panel on">
+      <div class="metrics" id="dash-metrics"></div>
+      <div id="dash-alerts"></div>
+      <div class="chart-toolbar">
+        <div class="proj-pill" id="proj-pill"></div>
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          <div class="legend">
+            <div class="leg"><div class="leg-sq" style="background:#C0392B"></div>balance</div>
+            <div class="leg"><div class="leg-sq" style="background:#85B7EB"></div>no-trips</div>
+          </div>
+          <label style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--ink2);font-family:var(--mono);cursor:pointer"><input type="checkbox" id="compare-toggle" onchange="renderMainChart()"> compare</label>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="mainChart" role="img" aria-label="PTO balance projection">PTO balance.</canvas></div>
+      <div class="sec">Upcoming trips</div>
+      <div class="trips-grid" id="upcoming-grid"></div>
+      <div class="sec">Year-end rollover</div>
+      <div id="rollover-section"></div>
+    </div>
+
+    <!-- TRIPS -->
+    <div id="tab-trips" class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+        <select id="trip-filter" onchange="renderAllTrips()" style="font-size:11px;font-family:var(--mono);padding:6px 9px;border-radius:7px;border:0.5px solid var(--bdr2);background:var(--bg);color:var(--ink)">
+          <option value="all">All trips</option><option value="upcoming">Upcoming</option><option value="past">Past</option>
+          <option value="approved">Approved</option><option value="requested">Requested</option><option value="tentative">Tentative</option>
+        </select>
+        <button class="btn-primary btn-sm" onclick="openModal(null)">+ Add trip</button>
+      </div>
+      <div class="trips-grid" id="all-trips-grid"></div>
+      <div class="sec">Quick-log past PTO</div>
+      <div class="card">
+        <div class="form-row"><label>Date</label><input type="date" id="log-date"></div>
+        <div class="form-row"><label>Hours</label><input type="number" id="log-hrs" value="9" min="0.5" max="9" step="0.5" style="width:80px"></div>
+        <div class="form-row"><label>Note</label><input type="text" id="log-note" placeholder="e.g. Sick day, left early"></div>
+        <button class="btn-primary btn-sm" onclick="addLog()" style="margin-top:6px">Log it</button>
+        <div id="log-list" style="margin-top:12px"></div>
+      </div>
+    </div>
+
+    <!-- CALENDAR -->
+    <div id="tab-calendar" class="panel">
+      <div class="cal-ctrl">
+        <button class="cal-nav" onclick="calNav(-1)">&#8249;</button>
+        <div class="cal-mth" id="cal-title"></div>
+        <button class="cal-nav" onclick="calNav(1)">&#8250;</button>
+        <button class="btn-primary btn-sm" style="margin-left:auto" onclick="openModal(null)">+ Add</button>
+      </div>
+      <div class="cal-grid" id="cal-grid"></div>
+      <div class="cal-leg-row">
+        <div class="cal-leg"><div class="cal-leg-sq" style="background:var(--grnl);border:0.5px solid var(--bdr)"></div>Holiday</div>
+        <div class="cal-leg"><div class="cal-leg-sq" style="background:var(--redl);border:0.5px solid var(--bdr)"></div>Approved PTO</div>
+        <div class="cal-leg"><div class="cal-leg-sq" style="background:var(--ambl);border:0.5px solid var(--bdr)"></div>Requested</div>
+        <div class="cal-leg"><div class="cal-leg-sq" style="outline:2px solid var(--red);border-radius:3px"></div>Today</div>
+      </div>
+    </div>
+
+    <!-- TIMELINE -->
+    <div id="tab-timeline" class="panel">
+      <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap" id="tl-year-btns"></div>
+      <div class="tl-wrap" id="tl-wrap"></div>
+      <div class="sec">Balance ribbon</div>
+      <div style="position:relative;width:100%;height:140px"><canvas id="tlChart" role="img" aria-label="Balance ribbon">Balance.</canvas></div>
+    </div>
+
+    <!-- SIMULATOR -->
+    <div id="tab-simulator" class="panel">
+      <div class="two-col">
+        <div>
+          <div class="card">
+            <h3>What-if trip simulator</h3>
+            <div class="form-row"><label>Name</label><input type="text" id="sim-name" placeholder="e.g. Austin weekend"></div>
+            <div class="form-row"><label>Start</label><input type="date" id="sim-start" onchange="simCalc()"></div>
+            <div class="form-row"><label>End</label><input type="date" id="sim-end" onchange="simCalc()"></div>
+            <div class="form-row"><label>Hrs/day</label>
+              <select id="sim-hpd" onchange="simCalc()" style="font-family:var(--mono);font-size:12px;padding:7px 9px;border:0.5px solid var(--bdr2);border-radius:7px;background:var(--bg);color:var(--ink)">
+                <option value="auto">Auto (9 M-Th, 4 Fri)</option>
+                <option value="9">9 hrs full day</option>
+                <option value="4">4 hrs half day</option>
+                <option value="0">0 hrs holiday only</option>
+              </select>
+            </div>
+            <div id="sim-result" style="display:none" class="sim-res">
+              <div class="sim-rg">
+                <div class="sim-ri"><label>PTO needed</label><div class="v" id="sr-hrs">--</div></div>
+                <div class="sim-ri"><label>Before trip</label><div class="v" id="sr-bef">--</div></div>
+                <div class="sim-ri"><label>After trip</label><div class="v" id="sr-aft">--</div></div>
+              </div>
+              <div class="verdict" id="sr-verdict"></div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:10px">
+              <button class="btn-primary" onclick="saveSimTrip()">Save as trip</button>
+              <button class="btn-cancel" onclick="clearSim()">Clear</button>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="card">
+            <h3>Balance at any date</h3>
+            <div class="form-row"><label>Date</label><input type="date" id="bal-date" onchange="checkBal()"></div>
+            <div id="bal-result" style="display:none" class="sim-res">
+              <div class="sim-ri" style="margin-bottom:8px"><label>Projected balance</label><div class="v" id="br-val">--</div></div>
+              <div class="verdict" id="br-note" style="border-top:none;padding-top:0"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SUMMARY -->
+    <div id="tab-summary" class="panel">
+      <div class="metrics" id="sum-metrics" style="grid-template-columns:repeat(3,minmax(0,1fr))"></div>
+      <div class="yr-table" id="yr-table"></div>
+      <div class="sec">PTO hours by trip</div>
+      <div style="position:relative;width:100%;height:270px"><canvas id="tripChart" role="img" aria-label="PTO hours per trip">Hours per trip.</canvas></div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div id="tab-settings" class="panel">
+      <div class="two-col">
+        <div>
+          <!-- CLOUD SYNC -->
+          <div class="sett-section">
+            <h3>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+              Cloud sync
+            </h3>
+            <div id="cloud-status-box" class="cloud-status disconnected">Not connected — data is local only</div>
+            <div class="sett-row"><label>JSONBin API key</label><input type="password" id="set-apikey" placeholder="$2b$10$..."></div>
+            <div class="sett-row"><label>Bin ID</label><input type="text" id="set-binid" placeholder="6507f3e..."></div>
+            <div class="sett-hint">Free at jsonbin.io — see the setup guide below for instructions.</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+              <button class="btn-primary btn-sm" onclick="saveCloudCreds()">Connect</button>
+              <button class="btn-ghost btn-sm" onclick="pushToCloud()">Push to cloud</button>
+              <button class="btn-ghost btn-sm" onclick="pullFromCloud()">Pull from cloud</button>
+              <button class="btn-ghost btn-sm" onclick="clearCloudCreds()">Disconnect</button>
+            </div>
+            <div class="sync-status-row" id="sync-status-row"></div>
+          </div>
+
+          <!-- OPEN ON PHONE -->
+          <div class="sett-section">
+            <h3>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12" y2="18"/></svg>
+              Open on phone / other device
+            </h3>
+            <p style="font-size:12px;color:var(--ink2);font-family:var(--mono);line-height:1.7;margin-bottom:12px">The easiest way to use this on your phone is to host it for free on GitHub Pages — you get a real URL that works in any browser. Tap the button below for step-by-step instructions.</p>
+            <button class="btn-primary" onclick="openPhoneModal()">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12" y2="18"/></svg>
+              How to open on phone
+            </button>
+          </div>
+        </div>
+        <div>
+          <!-- PROJECTION RANGE -->
+          <div class="sett-section">
+            <h3>Projection range</h3>
+            <div class="sett-row"><label>End date</label><input type="date" id="set-proj-end"></div>
+            <div class="sett-hint">How far the chart and summaries project forward.</div>
+            <div class="quick-btns">
+              <button class="btn-ghost btn-sm" onclick="setQR(1)">1 yr</button>
+              <button class="btn-ghost btn-sm" onclick="setQR(2)">2 yrs</button>
+              <button class="btn-ghost btn-sm" onclick="setQR(3)">3 yrs</button>
+              <button class="btn-ghost btn-sm" onclick="setQR(5)">5 yrs</button>
+            </div>
+            <button class="btn-primary btn-sm" onclick="saveProjRange()">Apply</button>
+            <div id="proj-confirm" style="margin-top:8px;font-size:11px;font-family:var(--mono);color:var(--grn)"></div>
+          </div>
+          <!-- BALANCE SYNC -->
+          <div class="sett-section">
+            <h3>Balance sync <span class="sync-badge stale" id="sync-badge">not synced</span></h3>
+            <div class="sett-row"><label>Actual balance</label><input type="number" id="set-bal" placeholder="e.g. 42.5" step="0.1"></div>
+            <div class="sett-row"><label>As of date</label><input type="date" id="set-bal-date"></div>
+            <div style="display:flex;gap:8px;margin-top:6px">
+              <button class="btn-primary btn-sm" onclick="syncBalance()">Sync</button>
+              <button class="btn-cancel btn-sm" onclick="clearSync()">Clear</button>
+            </div>
+            <div id="sync-drift" style="margin-top:8px;font-size:11px;font-family:var(--mono);color:var(--ink2)"></div>
+          </div>
+          <!-- ACCRUAL -->
+          <div class="sett-section">
+            <h3>Accrual settings</h3>
+            <div class="sett-row"><label>Hrs per period</label><input type="number" id="set-accrual" step="0.000001"></div>
+            <div class="sett-row"><label>Period (days)</label><input type="number" id="set-period" step="1"></div>
+            <div class="sett-row"><label>Balance cap</label><input type="number" id="set-cap" step="1"></div>
+            <div class="sett-row"><label>Negative limit</label><input type="number" id="set-neg" step="1"></div>
+            <div class="sett-row"><label>Rollover cap</label><input type="number" id="set-rollover" step="1"></div>
+            <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">
+              <button class="btn-primary btn-sm" onclick="saveSettings()">Save settings</button>
+              <button class="btn-primary" onclick="exportSummary()">Export &amp; print</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- MOBILE BOTTOM NAV -->
+<nav class="bottom-nav">
+  <button class="bnav-item on" data-tab="dashboard" onclick="showTab('dashboard')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Home</button>
+  <button class="bnav-item" data-tab="trips" onclick="showTab('trips')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><line x1="9" y1="12" x2="15" y2="12"/></svg>Trips</button>
+  <button class="bnav-item" data-tab="calendar" onclick="showTab('calendar')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Calendar</button>
+  <button class="bnav-item" data-tab="simulator" onclick="showTab('simulator')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><polyline points="12 6 12 12 16 14"/></svg>Sim</button>
+  <button class="bnav-item" data-tab="settings" onclick="showTab('settings')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings</button>
+</nav>
+
+</div>
+
+<!-- TRIP MODAL -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <button class="x" onclick="closeModal()">&#215;</button>
+    <h2 id="modal-title">Add trip</h2>
+    <div class="fld"><label>Trip name</label><input type="text" id="m-name" placeholder="e.g. Beach Trip 2026"></div>
+    <div class="fld-row">
+      <div class="fld"><label>Start date</label><input type="date" id="m-start" onchange="mCalc()"></div>
+      <div class="fld"><label>End date</label><input type="date" id="m-end" onchange="mCalc()"></div>
+    </div>
+    <div class="fld-row">
+      <div class="fld"><label>Status</label>
+        <select id="m-status"><option value="approved">Approved</option><option value="requested">Requested</option><option value="tentative">Tentative</option></select>
+      </div>
+      <div class="fld"><label>Hrs/day</label>
+        <select id="m-hpd" onchange="mCalc()"><option value="auto">Auto (9/4)</option><option value="9">9 full</option><option value="4">4 half</option><option value="0">0 holiday</option></select>
+      </div>
+    </div>
+    <div class="fld"><label>Destination (weather)</label><input type="text" id="m-dest" placeholder="e.g. Cape Cod, MA"></div>
+    <div class="fld"><label>Notes</label><input type="text" id="m-notes" placeholder="optional"></div>
+    <div id="m-preview" style="display:none" class="m-preview">
+      <div class="m-prev-grid">
+        <div class="m-prev-item"><label>PTO hrs</label><div class="v" id="mp-hrs">--</div></div>
+        <div class="m-prev-item"><label>Before</label><div class="v" id="mp-bef">--</div></div>
+        <div class="m-prev-item"><label>After</label><div class="v" id="mp-aft">--</div></div>
+      </div>
+      <div class="m-verdict" id="mp-verdict"></div>
+    </div>
+    <div id="adj-section" style="display:none" class="adj-section">
+      <div class="adj-title">Adjust actual hours taken</div>
+      <div id="adj-rows"></div>
+      <div style="font-size:11px;font-family:var(--mono);color:var(--amb);margin-top:7px">Total used: <strong id="adj-total" style="color:var(--ink)">--</strong> hrs</div>
+    </div>
+    <div class="m-actions">
+      <button class="btn-primary" onclick="saveTrip()" style="flex:1">Save trip</button>
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-del" id="m-del-btn" style="display:none" onclick="deleteTrip()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- CLOUD SETUP MODAL -->
+<div class="modal-overlay" id="cloud-modal-overlay">
+  <div class="modal" style="max-width:500px">
+    <button class="x" onclick="closeCloudModal()">&#215;</button>
+    <h2>Cloud sync setup</h2>
+    <div id="cloud-modal-content"></div>
+  </div>
+</div>
+
+<!-- PHONE MODAL -->
+<div class="modal-overlay" id="phone-modal-overlay">
+  <div class="modal" style="max-width:520px">
+    <button class="x" onclick="closePhoneModal()">&#215;</button>
+    <h2>Open on your phone</h2>
+    <div id="phone-modal-content"></div>
+  </div>
+</div>
+
+<script>
+const SO=new Date(1899,11,30).getTime();
+const toS=d=>Math.round((d.getTime()-SO)/86400000);
+const fromS=s=>new Date(SO+s*86400000);
+const toISO=d=>{const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),dd=String(d.getDate()).padStart(2,'0');return`${y}-${m}-${dd}`};
+const fromISO=s=>{if(!s)return null;const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const fmtD=d=>d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+const fmtS=d=>d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+const TODAY=new Date();TODAY.setHours(0,0,0,0);
+const TSERIAL=toS(TODAY);
+const PAGE_TITLES={dashboard:'Dashboard',trips:'All Trips',calendar:'Calendar',timeline:'Timeline',simulator:'Simulator',summary:'Year Summary',settings:'Settings'};
+
+const HOLS=[
+  {s:45658,n:"New Year's Day"},{s:45765,n:"Good Friday"},{s:45803,n:"Memorial Day"},{s:45842,n:"Independence Day"},{s:45901,n:"Labor Day"},{s:45988,n:"Thanksgiving"},{s:45989,n:"Day After Thanksgiving"},{s:46016,n:"Christmas"},
+  {s:46023,n:"New Year's Day"},{s:46115,n:"Good Friday"},{s:46167,n:"Memorial Day"},{s:46209,n:"Independence Day"},{s:46272,n:"Labor Day"},{s:46352,n:"Thanksgiving"},{s:46353,n:"Day After Thanksgiving"},{s:46381,n:"Christmas"},
+  {s:46388,n:"New Year's Day"},{s:46472,n:"Good Friday"},{s:46538,n:"Memorial Day"},{s:46573,n:"Independence Day"},{s:46636,n:"Labor Day"},{s:46716,n:"Thanksgiving"},{s:46717,n:"Day After Thanksgiving"},{s:46748,n:"Christmas"},
+  {s:47117,n:"New Year's Day"},{s:47222,n:"Memorial Day"},{s:47260,n:"Independence Day"},{s:47337,n:"Labor Day"},{s:47469,n:"Christmas"},
+  {s:47483,n:"New Year's Day"},{s:47588,n:"Memorial Day"},{s:47626,n:"Independence Day"},{s:47703,n:"Labor Day"},{s:47835,n:"Christmas"}
+];
+const HSET=new Set(HOLS.map(h=>h.s));
+const HMAP={};HOLS.forEach(h=>{HMAP[h.s]=h.n});
+
+// ── STORAGE ──────────────────────────────────────────────────────────
+function localLoad(){try{const r=localStorage.getItem('pto_sync_v1');if(r)return JSON.parse(r);}catch(e){}return null;}
+function localSave(){try{localStorage.setItem('pto_sync_v1',JSON.stringify({trips:TRIPS,logs:LOGS,settings:CFG,sync:SYNC,nextId,projEnd:PROJ_END}));}catch(e){}}
+
+const DEF_END=toS(new Date(TODAY.getFullYear()+3,TODAY.getMonth(),TODAY.getDate()));
+const saved=localLoad();
+let TRIPS=saved&&saved.trips?saved.trips.map(t=>({adjustments:{},dest:'',...t})):[
+  {id:1,name:"Charlotte Trip",s:45982,e:45985,hpd:"auto",status:"approved",dest:"Charlotte, NC",notes:"",adjustments:{}},
+  {id:2,name:"Christmas 2025",s:46015,e:46016,hpd:"0",status:"approved",dest:"",notes:"",adjustments:{}},
+  {id:3,name:"El Tesoro 2025",s:46017,e:46024,hpd:"auto",status:"approved",dest:"El Tesoro, TX",notes:"",adjustments:{}},
+  {id:4,name:"Beach Trip",s:46067,e:46071,hpd:"auto",status:"approved",dest:"30A, FL",notes:"",adjustments:{}},
+  {id:5,name:"Cape Cod",s:46167,e:46171,hpd:"auto",status:"approved",dest:"Cape Cod, MA",notes:"",adjustments:{}},
+  {id:6,name:"Pebble Beach",s:46260,e:46262,hpd:"auto",status:"approved",dest:"Pebble Beach, CA",notes:"",adjustments:{}},
+  {id:7,name:"Nelson Wedding",s:46373,e:46374,hpd:"auto",status:"approved",dest:"",notes:"",adjustments:{}},
+  {id:8,name:"Christmas 2026",s:46380,e:46381,hpd:"4",status:"approved",dest:"",notes:"",adjustments:{}},
+  {id:9,name:"El Tesoro 2026",s:46382,e:46389,hpd:"auto",status:"approved",dest:"El Tesoro, TX",notes:"",adjustments:{}}
+];
+let LOGS=saved&&saved.logs?saved.logs:[];
+let CFG=saved&&saved.settings?saved.settings:{startSerial:45968,startBal:37.31,accrual:6.153846,accrualPer:14,cap:160,negLimit:-40,rolloverCap:80};
+let SYNC=saved&&saved.sync?saved.sync:{bal:null,date:null};
+let nextId=saved&&saved.nextId?saved.nextId:10;
+let PROJ_END=saved&&saved.projEnd?saved.projEnd:DEF_END;
+
+// Cloud creds stored separately (never pushed to cloud for security)
+let CLOUD_KEY=localStorage.getItem('pto_cloud_key')||'';
+let CLOUD_BIN=localStorage.getItem('pto_cloud_bin')||'';
+let lastCloudSync=null;
+let cloudConnected=false;
+
+// ── CLOUD SYNC ───────────────────────────────────────────────────────
+function getCloudPayload(){
+  return{trips:TRIPS,logs:LOGS,settings:CFG,sync:SYNC,nextId,projEnd:PROJ_END,lastUpdated:new Date().toISOString()};
+}
+function applyCloudPayload(data){
+  if(data.trips)TRIPS=data.trips.map(t=>({adjustments:{},dest:'',...t}));
+  if(data.logs)LOGS=data.logs;
+  if(data.settings)CFG=data.settings;
+  if(data.sync)SYNC=data.sync;
+  if(data.nextId)nextId=data.nextId;
+  if(data.projEnd)PROJ_END=data.projEnd;
+  localSave();renderAll();
+}
+function setCloudStatus(type,msg){
+  const box=document.getElementById('cloud-status-box');
+  if(!box)return;
+  box.className='cloud-status '+type;
+  box.textContent=msg;
+  const btn=document.getElementById('cloud-btn-label');
+  if(btn)btn.textContent=type==='connected'?'Synced':type==='syncing'?'Syncing…':'Sync';
+}
+async function pushToCloud(){
+  if(!CLOUD_KEY||!CLOUD_BIN){alert('Connect cloud sync first in Settings.');return;}
+  setCloudStatus('syncing','Pushing to cloud…');
+  try{
+    const r=await fetch(`https://api.jsonbin.io/v3/b/${CLOUD_BIN}`,{
+      method:'PUT',
+      headers:{'Content-Type':'application/json','X-Master-Key':CLOUD_KEY,'X-Bin-Private':'true'},
+      body:JSON.stringify(getCloudPayload())
+    });
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    lastCloudSync=new Date();
+    cloudConnected=true;
+    setCloudStatus('connected','Synced — '+fmtD(lastCloudSync));
+    document.getElementById('sync-status-row').textContent='Last pushed: '+lastCloudSync.toLocaleTimeString();
+  }catch(e){setCloudStatus('error','Push failed: '+e.message);}
+}
+async function pullFromCloud(){
+  if(!CLOUD_KEY||!CLOUD_BIN){alert('Connect cloud sync first in Settings.');return;}
+  setCloudStatus('syncing','Pulling from cloud…');
+  try{
+    const r=await fetch(`https://api.jsonbin.io/v3/b/${CLOUD_BIN}/latest`,{
+      headers:{'X-Master-Key':CLOUD_KEY}
+    });
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const json=await r.json();
+    applyCloudPayload(json.record);
+    lastCloudSync=new Date();
+    cloudConnected=true;
+    setCloudStatus('connected','Pulled — '+fmtD(lastCloudSync));
+    document.getElementById('sync-status-row').textContent='Last pulled: '+lastCloudSync.toLocaleTimeString();
+  }catch(e){setCloudStatus('error','Pull failed: '+e.message);}
+}
+function saveCloudCreds(){
+  const key=document.getElementById('set-apikey').value.trim();
+  const bin=document.getElementById('set-binid').value.trim();
+  if(!key||!bin){alert('Enter both the API key and Bin ID.');return;}
+  CLOUD_KEY=key;CLOUD_BIN=bin;
+  localStorage.setItem('pto_cloud_key',key);
+  localStorage.setItem('pto_cloud_bin',bin);
+  cloudConnected=true;
+  setCloudStatus('connected','Connected — ready to sync');
+  document.getElementById('sync-status-row').textContent='Connected. Use Push / Pull to sync data.';
+}
+function clearCloudCreds(){
+  CLOUD_KEY='';CLOUD_BIN='';
+  localStorage.removeItem('pto_cloud_key');localStorage.removeItem('pto_cloud_bin');
+  cloudConnected=false;
+  setCloudStatus('disconnected','Not connected — data is local only');
+  document.getElementById('sync-status-row').textContent='';
+  document.getElementById('set-apikey').value='';document.getElementById('set-binid').value='';
+}
+function openCloudModal(){
+  const connected=CLOUD_KEY&&CLOUD_BIN;
+  document.getElementById('cloud-modal-content').innerHTML=`
+    <div id="cm-status" class="cloud-status ${connected?'connected':'disconnected'}" style="margin-bottom:14px">${connected?'Connected — Bin ID: '+CLOUD_BIN.substring(0,8)+'…':'Not connected'}</div>
+    ${connected?`
+      <p style="font-size:12px;color:var(--ink2);font-family:var(--mono);margin-bottom:14px;line-height:1.7">Your data is linked to JSONBin. Push saves your current data to the cloud. Pull loads the latest from the cloud onto this device.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        <button class="btn-primary" onclick="pushToCloud();updateCMStatus()">Push (save to cloud)</button>
+        <button class="btn-ghost" onclick="pullFromCloud();updateCMStatus()">Pull (load from cloud)</button>
+      </div>
+      <div style="font-size:11px;font-family:var(--mono);color:var(--ink3);margin-top:8px">Last synced: ${lastCloudSync?lastCloudSync.toLocaleString():'Not yet this session'}</div>
+    `:`
+      <p style="font-size:12px;color:var(--ink2);font-family:var(--mono);margin-bottom:14px;line-height:1.7">Set up cloud sync in Settings → Cloud sync. Once connected, use Push and Pull to keep your phone and computer in sync.</p>
+      <button class="btn-primary" onclick="closeCloudModal();showTab('settings')">Go to Settings</button>
+    `}
+  `;
+  document.getElementById('cloud-modal-overlay').classList.add('open');
+}
+function updateCMStatus(){
+  setTimeout(()=>{
+    const box=document.getElementById('cm-status');
+    if(box&&cloudConnected)box.textContent='Connected — last sync: '+(lastCloudSync?lastCloudSync.toLocaleTimeString():'pending');
+  },1500);
+}
+function closeCloudModal(){document.getElementById('cloud-modal-overlay').classList.remove('open');}
+
+// ── PHONE MODAL ───────────────────────────────────────────────────────
+function openPhoneModal(){
+  const currentFile=window.location.href;
+  const isLocal=currentFile.startsWith('file://');
+  document.getElementById('phone-modal-content').innerHTML=`
+    <p style="font-size:12px;color:var(--ink2);font-family:var(--mono);line-height:1.7;margin-bottom:16px">The cleanest way to open this on your phone is to host it at a real URL using GitHub Pages. It's free, takes about 5 minutes, and gives you a link that works in any browser on any device.</p>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-text">Go to <a href="https://github.com" target="_blank">github.com</a> and create a free account if you don't have one. Then create a new repository — name it anything like <strong>pto-tracker</strong>.</div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-text">Upload this HTML file to the repository. Rename it <strong>index.html</strong> before uploading — that's important.</div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-text">In your repository, go to <strong>Settings → Pages</strong>. Under "Source" select <strong>Deploy from a branch</strong>, pick <strong>main</strong>, and hit Save.</div>
+    </div>
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-text">GitHub will give you a URL like <strong>yourname.github.io/pto-tracker</strong>. Open that on your phone in Safari or Chrome and tap <strong>Share → Add to Home Screen</strong> for a full-screen app icon.</div>
+    </div>
+    <div class="step">
+      <div class="step-num">5</div>
+      <div class="step-text">Set up <strong>Cloud sync</strong> in Settings on both devices using the same JSONBin API key and Bin ID. Then use Push and Pull to keep them in sync.</div>
+    </div>
+    <div style="background:var(--ambl);border-radius:9px;padding:13px;margin-top:4px">
+      <div style="font-size:11px;font-family:var(--mono);color:var(--amb);line-height:1.7"><strong>Why not just open the file directly on your phone?</strong> When you open a local .html file on iPhone, Safari runs it in a restricted mode that breaks localStorage and some features. Hosting it at a URL fixes all of that.</div>
+    </div>
+    <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn-primary" onclick="window.open('https://github.com/new','_blank')">Create GitHub repo</button>
+      <button class="btn-ghost" onclick="closePhoneModal()">Got it</button>
+    </div>
+  `;
+  document.getElementById('phone-modal-overlay').classList.add('open');
+}
+function closePhoneModal(){document.getElementById('phone-modal-overlay').classList.remove('open');}
+
+// ── CORE LOGIC ────────────────────────────────────────────────────────
+function calcPTO(s,e,hpd,adj){
+  let hrs=0;adj=adj||{};
+  for(let d=new Date(fromS(s));toS(d)<=e;d.setDate(d.getDate()+1)){
+    const ds=toS(d);const dow=d.getDay();
+    if(dow===0||dow===6||HSET.has(ds))continue;
+    if(adj[ds]!==undefined){hrs+=parseFloat(adj[ds])||0;continue;}
+    if(hpd==='auto')hrs+=(dow>=1&&dow<=4)?9:4;
+    else hrs+=parseFloat(hpd)||0;
+  }
+  return hrs;
+}
+function buildPTOMap(excludeId){
+  const map={};
+  TRIPS.filter(t=>t.id!==excludeId).sort((a,b)=>a.s-b.s).forEach(t=>{
+    for(let s=t.s;s<=t.e;s++){
+      const d=fromS(s);const dow=d.getDay();
+      if(dow===0||dow===6||HSET.has(s))continue;
+      let h=0;
+      if(t.adjustments&&t.adjustments[s]!==undefined)h=parseFloat(t.adjustments[s])||0;
+      else if(t.hpd==='auto')h=(dow>=1&&dow<=4)?9:4;
+      else h=parseFloat(t.hpd)||0;
+      if(h>0)map[s]=(map[s]||0)+h;
+    }
+  });
+  LOGS.forEach(l=>{map[l.s]=(map[l.s]||0)+l.hrs;});
+  return map;
+}
+function getEff(){return SYNC.bal!==null&&SYNC.date?{serial:SYNC.date,bal:SYNC.bal}:{serial:CFG.startSerial,bal:CFG.startBal};}
+function getBalAt(target,pm){
+  const{serial:ss,bal:sb}=getEff();
+  if(target<ss)return sb;
+  let bal=sb,last=ss;
+  for(let s=ss;s<=target;s++){
+    if(s>ss&&s-last>=CFG.accrualPer){bal=Math.min(bal+CFG.accrual,CFG.cap);last=s;}
+    if(pm&&pm[s])bal=Math.max(bal-pm[s],CFG.negLimit);
+  }
+  return bal;
+}
+function getTripHrs(t){return calcPTO(t.s,t.e,t.hpd,t.adjustments);}
+function getBaseHrs(t){return calcPTO(t.s,t.e,t.hpd,{});}
+function getTripDays(t){let c=0;for(let s=t.s;s<=t.e;s++){const d=fromS(s);if(d.getDay()!==0&&d.getDay()!==6)c++;}return c;}
+
+// Weather
+const wxCache={};
+async function fetchWeather(dest,s0,s1,el){
+  if(!dest)return;
+  const key=dest+'|'+s0+'|'+s1;
+  if(wxCache[key]){renderWx(wxCache[key],el);return;}
+  el.innerHTML='<div class="wx-loading">Loading weather…</div>';
+  try{
+    const g=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(dest)}&count=1&language=en&format=json`);
+    const gd=await g.json();
+    if(!gd.results||!gd.results.length){el.innerHTML='<div class="wx-loading">Location not found</div>';return;}
+    const{latitude,longitude}=gd.results[0];
+    const w=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&daily=temperature_2m_max,temperature_2m_min,weathercode&temperature_unit=fahrenheit&timezone=auto&start_date=${s0}&end_date=${s1}`);
+    const wd=await w.json();
+    if(!wd.daily){el.innerHTML='<div class="wx-loading">Weather unavailable</div>';return;}
+    wxCache[key]=wd.daily;renderWx(wd.daily,el);
+  }catch(e){el.innerHTML='';}
+}
+function wxIcon(c){if(c===0)return'☀️';if(c<=2)return'⛅';if(c<=3)return'☁️';if(c<=49)return'🌫️';if(c<=69)return'🌧️';if(c<=79)return'❄️';if(c<=82)return'🌧️';return'⛈️';}
+function renderWx(daily,el){
+  if(!daily.time||!daily.time.length){el.innerHTML='';return;}
+  let html='<div class="weather-strip">';
+  daily.time.forEach((date,i)=>{
+    const d=new Date(date+'T12:00:00');
+    html+=`<div class="wx-day"><span style="font-size:14px;display:block;margin-bottom:1px">${wxIcon(daily.weathercode[i])}</span><div style="font-size:9px">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()]}</div><div class="wx-temp">${Math.round(daily.temperature_2m_max[i])}°</div><div style="font-size:9px;color:var(--ink3)">${Math.round(daily.temperature_2m_min[i])}°</div></div>`;
+  });
+  el.innerHTML=html+'</div>';
+}
+
+// Modal
+let editingId=null;
+function openModal(trip){
+  editingId=trip?trip.id:null;
+  document.getElementById('modal-title').textContent=trip?'Edit trip':'Add trip';
+  document.getElementById('m-name').value=trip?trip.name:'';
+  document.getElementById('m-start').value=trip?toISO(fromS(trip.s)):'';
+  document.getElementById('m-end').value=trip?toISO(fromS(trip.e)):'';
+  document.getElementById('m-status').value=trip?(trip.status||'approved'):'approved';
+  document.getElementById('m-hpd').value=trip?trip.hpd:'auto';
+  document.getElementById('m-dest').value=trip?(trip.dest||''):'';
+  document.getElementById('m-notes').value=trip?(trip.notes||''):'';
+  document.getElementById('m-del-btn').style.display=trip?'block':'none';
+  document.getElementById('m-preview').style.display='none';
+  const adj=document.getElementById('adj-section');
+  if(trip&&trip.e<TSERIAL){adj.style.display='block';renderAdjRows(trip);}else adj.style.display='none';
+  document.getElementById('modal-overlay').classList.add('open');
+  mCalc();
+}
+function closeModal(){document.getElementById('modal-overlay').classList.remove('open');}
+function renderAdjRows(trip){
+  const rows=document.getElementById('adj-rows');rows.innerHTML='';
+  let total=0;
+  for(let s=trip.s;s<=trip.e;s++){
+    const d=fromS(s);const dow=d.getDay();
+    if(dow===0||dow===6||HSET.has(s))continue;
+    let base=trip.hpd==='auto'?(dow>=1&&dow<=4?9:4):parseFloat(trip.hpd)||0;
+    const av=trip.adjustments&&trip.adjustments[s]!==undefined?trip.adjustments[s]:base;
+    total+=parseFloat(av)||0;
+    const row=document.createElement('div');row.className='adj-row';
+    row.innerHTML=`<span class="adj-date">${fmtS(d)}</span><span style="color:var(--ink3);font-size:10px">base:${base}h</span><input type="number" min="0" max="9" step="0.5" value="${av}" data-serial="${s}" onchange="updateAdj(this)"><span style="font-size:11px">hrs</span>`;
+    rows.appendChild(row);
+  }
+  document.getElementById('adj-total').textContent=total.toFixed(1);
+}
+function updateAdj(input){
+  const s=parseInt(input.dataset.serial);
+  if(!editingId)return;
+  const trip=TRIPS.find(t=>t.id===editingId);
+  if(trip){if(!trip.adjustments)trip.adjustments={};trip.adjustments[s]=parseFloat(input.value)||0;}
+  let total=0;document.querySelectorAll('.adj-row input').forEach(i=>{total+=parseFloat(i.value)||0;});
+  document.getElementById('adj-total').textContent=total.toFixed(1);
+}
+function mCalc(){
+  const s=fromISO(document.getElementById('m-start').value);
+  const e=fromISO(document.getElementById('m-end').value);
+  const hpd=document.getElementById('m-hpd').value;
+  if(!s||!e||e<s){document.getElementById('m-preview').style.display='none';return;}
+  const pm=buildPTOMap(editingId);
+  const ca=editingId?(TRIPS.find(t=>t.id===editingId)||{}).adjustments||{}:{};
+  const hrs=calcPTO(toS(s),toS(e),hpd,ca);
+  const bef=getBalAt(toS(s)-1,pm);const aft=bef-hrs;
+  document.getElementById('mp-hrs').textContent=hrs.toFixed(1)+'h';
+  document.getElementById('mp-bef').textContent=bef.toFixed(1)+'h';
+  const ae=document.getElementById('mp-aft');ae.textContent=aft.toFixed(1)+'h';ae.className='v '+(aft>40?'g':aft>0?'y':'r');
+  document.getElementById('mp-verdict').textContent=aft>=0?`Ends with ${aft.toFixed(1)}h remaining.`:`Goes ${Math.abs(aft).toFixed(1)}h negative (limit: ${CFG.negLimit}h).`;
+  document.getElementById('m-preview').style.display='block';
+}
+function saveTrip(){
+  const name=document.getElementById('m-name').value.trim();
+  const s=fromISO(document.getElementById('m-start').value);
+  const e=fromISO(document.getElementById('m-end').value);
+  if(!name||!s||!e||e<s)return;
+  const ea=editingId?(TRIPS.find(t=>t.id===editingId)||{}).adjustments||{}:{};
+  const obj={id:editingId||nextId++,name,s:toS(s),e:toS(e),hpd:document.getElementById('m-hpd').value,status:document.getElementById('m-status').value,dest:document.getElementById('m-dest').value.trim(),notes:document.getElementById('m-notes').value.trim(),adjustments:ea};
+  if(editingId){const i=TRIPS.findIndex(t=>t.id===editingId);if(i>-1)TRIPS[i]=obj;}
+  else TRIPS.push(obj);
+  localSave();closeModal();renderAll();
+}
+function deleteTrip(){
+  if(!editingId||!confirm('Delete this trip?'))return;
+  TRIPS=TRIPS.filter(t=>t.id!==editingId);
+  localSave();closeModal();renderAll();
+}
+
+// Cards
+function buildCard(t,container){
+  const past=t.e<TSERIAL;
+  const hrs=getTripHrs(t);const base=getBaseHrs(t);
+  const adjusted=Object.keys(t.adjustments||{}).length>0&&Math.abs(hrs-base)>0.01;
+  const days=getTripDays(t);const sd=fromS(t.s),ed=fromS(t.e);
+  const barCls='tc-bar '+(past?'past':t.status||'approved');
+  const badgeCls='tc-badge badge-'+(past?'past':t.status||'approved');
+  const el=document.createElement('div');el.className='tc'+(past?' past':'');
+  el.innerHTML=`<div class="${barCls}"></div><div class="tc-edit"><svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8.5 1.5l2 2L4 10H2v-2L8.5 1.5z"/></svg></div><span class="${badgeCls}">${hrs===0?'holiday':past?'past':t.status}</span><div class="tc-name">${t.name}</div><div class="tc-dates">${fmtS(sd)} → ${fmtS(ed)}</div><div class="tc-stats"><div class="tc-stat"><div class="n">${hrs.toFixed(0)}</div><div class="u">hrs PTO</div></div><div class="tc-stat"><div class="n">${days}</div><div class="u">work days</div></div>${hrs>0?`<div class="tc-stat"><div class="n">${(hrs/8).toFixed(1)}</div><div class="u">day equiv</div></div>`:''}</div>${adjusted?`<div class="tc-adjusted">adjusted from ${base.toFixed(0)}h base</div>`:''}<div id="wx-${t.id}"></div>`;
+  el.onclick=()=>openModal(t);container.appendChild(el);
+  if(t.dest&&!past)fetchWeather(t.dest,toISO(sd),toISO(ed),document.getElementById('wx-'+t.id));
+}
+function renderUpcoming(){
+  const g=document.getElementById('upcoming-grid');g.innerHTML='';
+  const list=[...TRIPS].sort((a,b)=>a.s-b.s).filter(t=>t.e>=TSERIAL-7);
+  if(!list.length){g.innerHTML='<p style="font-size:12px;color:var(--ink2);font-family:var(--mono)">No upcoming trips. <button style="background:none;border:none;color:var(--red);cursor:pointer;font-size:12px;font-family:var(--mono)" onclick="openModal(null)">Add one →</button></p>';return;}
+  list.slice(0,8).forEach(t=>buildCard(t,g));
+}
+function renderAllTrips(){
+  const g=document.getElementById('all-trips-grid');g.innerHTML='';
+  const f=document.getElementById('trip-filter').value;
+  let list=[...TRIPS].sort((a,b)=>a.s-b.s);
+  if(f==='upcoming')list=list.filter(t=>t.e>=TSERIAL);
+  else if(f==='past')list=list.filter(t=>t.e<TSERIAL);
+  else if(f!=='all')list=list.filter(t=>t.status===f);
+  if(!list.length){g.innerHTML='<p style="font-size:12px;color:var(--ink2);font-family:var(--mono)">No trips match this filter.</p>';return;}
+  list.forEach(t=>buildCard(t,g));
+}
+function renderMetrics(){
+  const pm=buildPTOMap();const cur=getBalAt(TSERIAL,pm);
+  document.getElementById('sb-bal').textContent=cur.toFixed(1)+'h';
+  document.getElementById('sb-sub').textContent=(cur/8).toFixed(1)+' days equiv';
+  document.getElementById('sb-dot').className='sync-dot'+(cloudConnected?' synced':'');
+  const ys=toS(new Date(TODAY.getFullYear(),0,1));
+  let ytd=0;for(let s=ys;s<=TSERIAL;s++){if(pm[s])ytd+=pm[s];}
+  const nxt=[...TRIPS].filter(t=>t.e>=TSERIAL).sort((a,b)=>a.s-b.s)[0];
+  const nxtDays=nxt?Math.max(0,nxt.s-TSERIAL):null;
+  document.getElementById('dash-metrics').innerHTML=`
+    <div class="mc" style="background:var(--red)"><div class="lbl" style="color:rgba(255,255,255,.7)">Current balance</div><div class="val" style="color:#fff">${cur.toFixed(1)}h</div><div class="sub" style="color:rgba(255,255,255,.6)">${(cur/8).toFixed(1)} days equiv</div></div>
+    <div class="mc"><div class="lbl">Accrual rate</div><div class="val">6.15</div><div class="sub">hrs per 2 weeks</div></div>
+    <div class="mc ${ytd>80?'warn':''}"><div class="lbl">Used YTD</div><div class="val">${ytd.toFixed(0)}h</div><div class="sub">${(ytd/8).toFixed(1)} days</div></div>
+    <div class="mc"><div class="lbl">Next trip</div><div class="val" style="font-size:${nxt?'12px':'21px'}">${nxt?nxt.name:'None planned'}</div><div class="sub">${nxt?(nxtDays>0?nxtDays+' days away':'In progress'):'--'}</div></div>
+  `;
+  const al=document.getElementById('dash-alerts');al.innerHTML='';
+  if(cur<0)al.innerHTML+='<div class="alert danger">Balance negative ('+cur.toFixed(1)+'h). Limit: '+CFG.negLimit+'h.</div>';
+  else if(cur<20)al.innerHTML+='<div class="alert warn">Balance is low — '+cur.toFixed(1)+'h remaining.</div>';
+  if(cur>=CFG.cap-10)al.innerHTML+='<div class="alert ok">Near '+CFG.cap+'h cap — plan more time off.</div>';
+  if(SYNC.bal!==null&&SYNC.date){const drift=cur-SYNC.bal;al.innerHTML+=`<div class="alert info">Synced from ${fmtD(fromS(SYNC.date))} (${SYNC.bal.toFixed(1)}h). Drift since sync: ${drift>=0?'+':''}${drift.toFixed(1)}h.</div>`;}
+  document.getElementById('proj-pill').innerHTML=`Projecting to <strong>${fmtD(fromS(PROJ_END))}</strong>`;
+}
+function renderRollover(){
+  const pm=buildPTOMap();const el=document.getElementById('rollover-section');el.innerHTML='';
+  const ey=fromS(PROJ_END).getFullYear();
+  for(let y=TODAY.getFullYear();y<=Math.min(ey,TODAY.getFullYear()+4);y++){
+    const eb=getBalAt(toS(new Date(y,11,31)),pm);
+    const excess=Math.max(0,eb-CFG.rolloverCap);
+    const pct=Math.min(100,Math.round(eb/CFG.cap*100));
+    el.innerHTML+=`<div class="rollover-block"><div class="rollover-row"><span>${y} year-end</span><span style="color:var(--ink);font-weight:600">${eb.toFixed(1)}h projected</span></div><div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${excess>0?'var(--red)':'var(--grn)'}"></div></div><div class="rollover-note" style="color:${excess>0?'var(--red)':'var(--grn)'}">${excess>0?excess.toFixed(1)+'h would be lost above '+CFG.rolloverCap+'h cap':'Safe — under '+CFG.rolloverCap+'h rollover cap'}</div></div>`;
+  }
+}
+let mainChart,tlChart,tripChart;
+function renderMainChart(){
+  const pm=buildPTOMap();const cmp=document.getElementById('compare-toggle').checked;
+  const{serial:ss,bal:sb}=getEff();
+  const labels=[],balData=[],noData=[];
+  let bal=sb,last=ss,bal2=sb,last2=ss;
+  for(let s=ss;s<=PROJ_END;s+=7){
+    for(let i=0;i<7;i++){
+      const si=s+i;
+      if(si>ss){if(si-last>=CFG.accrualPer){bal=Math.min(bal+CFG.accrual,CFG.cap);last=si;}if(si-last2>=CFG.accrualPer){bal2=Math.min(bal2+CFG.accrual,CFG.cap);last2=si;}}
+      if(pm[si])bal=Math.max(bal-pm[si],CFG.negLimit);
+    }
+    labels.push(fromS(s).toLocaleDateString('en-US',{month:'short',year:'2-digit'}));
+    balData.push(Math.round(bal*10)/10);noData.push(Math.round(bal2*10)/10);
+  }
+  const ti=Math.max(0,Math.min(Math.round((TSERIAL-ss)/7),balData.length-1));
+  const ctx=document.getElementById('mainChart').getContext('2d');
+  if(mainChart)mainChart.destroy();
+  const ds=[{label:'Balance',data:balData,borderColor:'#C0392B',borderWidth:2,fill:true,backgroundColor:'rgba(192,57,43,0.05)',pointRadius:0,pointHoverRadius:4,tension:0.35}];
+  if(cmp)ds.push({label:'No trips',data:noData,borderColor:'#378ADD',borderWidth:1.5,borderDash:[5,3],fill:false,pointRadius:0,tension:0.35});
+  if(ti<balData.length)ds.push({label:'Today',data:balData.map((_,i)=>i===ti?balData[i]:null),borderColor:'transparent',pointBackgroundColor:'#C0392B',pointRadius:7,showLine:false});
+  mainChart=new Chart(ctx,{type:'line',data:{labels,datasets:ds},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.dataset.label+': '+c.parsed.y.toFixed(1)+'h'}}},scales:{x:{ticks:{color:'#888',font:{size:10},maxRotation:0,autoSkip:true,maxTicksLimit:18},grid:{display:false}},y:{min:0,max:175,ticks:{color:'#888',font:{size:10},callback:v=>v+'h'},grid:{color:'rgba(128,128,128,0.06)'},border:{display:false}}},interaction:{mode:'index',intersect:false}}});
+}
+let tlYear=TODAY.getFullYear();
+function buildTLBtns(){
+  const el=document.getElementById('tl-year-btns');el.innerHTML='';
+  const ey=fromS(PROJ_END).getFullYear();
+  for(let y=TODAY.getFullYear();y<=Math.min(ey,TODAY.getFullYear()+4);y++){
+    const btn=document.createElement('button');btn.className='btn-ghost btn-sm';btn.textContent=y;const yy=y;btn.onclick=()=>setTLYear(yy);el.appendChild(btn);
+  }
+}
+function setTLYear(y){tlYear=y;renderTimeline();}
+function renderTimeline(){
+  const wrap=document.getElementById('tl-wrap');wrap.innerHTML='';
+  const yss=toS(new Date(tlYear,0,1)),yes=toS(new Date(tlYear,11,31));
+  const total=yes-yss+1;
+  const inner=document.createElement('div');inner.className='tl-inner';
+  const mrow=document.createElement('div');mrow.className='tl-month-row';
+  for(let m=0;m<12;m++){const md=new Date(tlYear,m+1,0).getDate();const e=document.createElement('div');e.className='tl-month';e.style.width=(md/total*100).toFixed(2)+'%';e.textContent=new Date(tlYear,m,1).toLocaleDateString('en-US',{month:'short'});mrow.appendChild(e);}
+  inner.appendChild(mrow);
+  HOLS.filter(h=>fromS(h.s).getFullYear()===tlYear).forEach(h=>{
+    const row=document.createElement('div');row.className='tl-row';
+    const lbl=document.createElement('div');lbl.className='tl-label';lbl.textContent=h.n;row.appendChild(lbl);
+    const track=document.createElement('div');track.className='tl-track';
+    const seg=document.createElement('div');seg.className='tl-seg';seg.style.left=((h.s-yss)/total*100).toFixed(2)+'%';seg.style.width='0.5%';seg.style.background='var(--grn)';seg.style.opacity='.7';
+    track.appendChild(seg);row.appendChild(track);inner.appendChild(row);
+  });
+  TRIPS.filter(t=>fromS(t.s).getFullYear()===tlYear||fromS(t.e).getFullYear()===tlYear).forEach(t=>{
+    const row=document.createElement('div');row.className='tl-row';
+    const lbl=document.createElement('div');lbl.className='tl-label';lbl.textContent=t.name;row.appendChild(lbl);
+    const track=document.createElement('div');track.className='tl-track';
+    const cs=Math.max(t.s,yss),ce=Math.min(t.e,yes);
+    const col=t.status==='approved'?'#C0392B':t.status==='requested'?'#EF9F27':'#aaa';
+    const seg=document.createElement('div');seg.className='tl-seg';seg.style.left=((cs-yss)/total*100).toFixed(2)+'%';seg.style.width=(Math.max(1,ce-cs+1)/total*100).toFixed(2)+'%';seg.style.background=col;seg.title=t.name;seg.onclick=()=>openModal(t);
+    track.appendChild(seg);row.appendChild(track);inner.appendChild(row);
+  });
+  wrap.appendChild(inner);
+  const pm=buildPTOMap();const tlL=[],tlD=[];
+  for(let s=yss;s<=yes;s+=7){tlL.push(fromS(s).toLocaleDateString('en-US',{month:'short',day:'numeric'}));tlD.push(Math.round(getBalAt(s,pm)*10)/10);}
+  const ctx=document.getElementById('tlChart').getContext('2d');
+  if(tlChart)tlChart.destroy();
+  tlChart=new Chart(ctx,{type:'line',data:{labels:tlL,datasets:[{data:tlD,borderColor:'#C0392B',borderWidth:2,fill:true,backgroundColor:'rgba(192,57,43,0.07)',pointRadius:0,tension:0.4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#888',font:{size:10},maxRotation:0,autoSkip:true,maxTicksLimit:12},grid:{display:false}},y:{ticks:{color:'#888',font:{size:10},callback:v=>v+'h'},grid:{color:'rgba(128,128,128,0.06)'},border:{display:false}}}}});
+}
+let calYear=TODAY.getFullYear(),calMonth=TODAY.getMonth();
+function renderCalendar(){
+  const mnames=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  document.getElementById('cal-title').textContent=mnames[calMonth]+' '+calYear;
+  const pm=buildPTOMap();const tripMap={};
+  TRIPS.forEach(t=>{for(let s=t.s;s<=t.e;s++)tripMap[s]=t;});
+  const g=document.getElementById('cal-grid');g.innerHTML='';
+  ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(d=>{const e=document.createElement('div');e.className='cal-dow';e.textContent=d;g.appendChild(e);});
+  const first=new Date(calYear,calMonth,1);
+  for(let i=0;i<first.getDay();i++){const e=document.createElement('div');e.style.minHeight='50px';g.appendChild(e);}
+  const dim=new Date(calYear,calMonth+1,0).getDate();
+  for(let d=1;d<=dim;d++){
+    const date=new Date(calYear,calMonth,d);const s=toS(date);const dow=date.getDay();
+    const el=document.createElement('div');el.className='cal-day';
+    if(dow===0||dow===6)el.classList.add('wknd');
+    if(HSET.has(s))el.classList.add('hday');
+    const trip=tripMap[s];
+    if(trip&&pm[s]){if(trip.status==='approved')el.classList.add('pto-ap');else if(trip.status==='requested')el.classList.add('pto-rq');else el.classList.add('pto-tn');}
+    if(s===TSERIAL)el.classList.add('today');
+    const sub=HSET.has(s)?HMAP[s].substring(0,10):trip?trip.name.substring(0,10):'';
+    el.innerHTML=`<div class="dn">${d}</div>${sub?`<div class="dt">${sub}</div>`:''}`;
+    if(trip){el.title=trip.name;el.onclick=()=>openModal(trip);}
+    g.appendChild(el);
+  }
+}
+function calNav(dir){calMonth+=dir;if(calMonth>11){calMonth=0;calYear++;}if(calMonth<0){calMonth=11;calYear--;}renderCalendar();}
+function renderLogs(){
+  const el=document.getElementById('log-list');
+  if(!LOGS.length){el.innerHTML='<p style="font-size:11px;color:var(--ink3);font-family:var(--mono)">No logged days yet.</p>';return;}
+  el.innerHTML='<div class="sec" style="margin-top:0">Logged entries</div>'+LOGS.map((l,i)=>`<div class="log-row"><span>${fmtD(fromS(l.s))}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${l.note||'PTO day'}</span><span>${l.hrs}h</span><button class="log-del" onclick="delLog(${i})">&#215;</button></div>`).join('');
+}
+function addLog(){
+  const d=fromISO(document.getElementById('log-date').value);
+  const hrs=parseFloat(document.getElementById('log-hrs').value)||0;
+  const note=document.getElementById('log-note').value.trim();
+  if(!d||!hrs)return;
+  LOGS.push({s:toS(d),hrs,note});LOGS.sort((a,b)=>a.s-b.s);
+  document.getElementById('log-date').value='';document.getElementById('log-note').value='';
+  localSave();renderAll();
+}
+function delLog(i){LOGS.splice(i,1);localSave();renderAll();}
+function simCalc(){
+  const s=fromISO(document.getElementById('sim-start').value);
+  const e=fromISO(document.getElementById('sim-end').value);
+  const hpd=document.getElementById('sim-hpd').value;
+  if(!s||!e||e<s){document.getElementById('sim-result').style.display='none';return;}
+  const pm=buildPTOMap();const hrs=calcPTO(toS(s),toS(e),hpd,{});
+  const bef=getBalAt(toS(s)-1,pm);const aft=bef-hrs;
+  document.getElementById('sr-hrs').textContent=hrs.toFixed(1)+'h';
+  document.getElementById('sr-bef').textContent=bef.toFixed(1)+'h';
+  const ae=document.getElementById('sr-aft');ae.textContent=aft.toFixed(1)+'h';ae.className='v '+(aft>40?'g':aft>0?'y':'r');
+  document.getElementById('sr-verdict').textContent=aft>=0?`Take this trip and end with ${aft.toFixed(1)}h.`:`Goes ${Math.abs(aft).toFixed(1)}h negative (limit: ${CFG.negLimit}h).`;
+  document.getElementById('sim-result').style.display='block';
+}
+function clearSim(){['sim-name','sim-start','sim-end'].forEach(id=>document.getElementById(id).value='');document.getElementById('sim-result').style.display='none';}
+function saveSimTrip(){
+  const name=document.getElementById('sim-name').value.trim()||'Simulated trip';
+  const s=fromISO(document.getElementById('sim-start').value);
+  const e=fromISO(document.getElementById('sim-end').value);
+  const hpd=document.getElementById('sim-hpd').value;
+  if(!s||!e||e<s)return;
+  TRIPS.push({id:nextId++,name,s:toS(s),e:toS(e),hpd,status:'tentative',dest:'',notes:'',adjustments:{}});
+  localSave();clearSim();renderAll();showTab('trips');
+}
+function checkBal(){
+  const d=fromISO(document.getElementById('bal-date').value);if(!d)return;
+  const pm=buildPTOMap();const bal=getBalAt(toS(d),pm);
+  const el=document.getElementById('br-val');el.textContent=bal.toFixed(1)+'h';el.className='v '+(bal>60?'g':bal>20?'y':'r');
+  document.getElementById('br-note').textContent=bal>=CFG.cap-10?'Near cap — plan time off.':bal<20?'Balance will be low.':'On track.';
+  document.getElementById('bal-result').style.display='block';
+}
+function renderSummary(){
+  const pm=buildPTOMap();const ey=fromS(PROJ_END).getFullYear();const sy=TODAY.getFullYear();
+  const years=[];for(let y=sy;y<=Math.min(ey,sy+4);y++)years.push(y);
+  const t=document.getElementById('yr-table');
+  t.innerHTML='<div class="yr-row head"><div>Year</div><div>Accrued</div><div>Used</div><div>Net</div><div>End bal</div><div>Rollover</div></div>';
+  years.forEach(y=>{
+    const ys=toS(new Date(y,0,1)),ye=toS(new Date(y,11,31));
+    let acc=0,used=0,bal=getBalAt(ys-1,pm),last=ys;
+    for(let s=ys;s<=ye;s++){if(s-last>=CFG.accrualPer){const add=Math.min(CFG.accrual,CFG.cap-bal);acc+=Math.max(0,add);bal=Math.min(bal+CFG.accrual,CFG.cap);last=s;}if(pm[s]){used+=pm[s];bal=Math.max(bal-pm[s],CFG.negLimit);}}
+    const eb=getBalAt(ye,pm);const excess=Math.max(0,eb-CFG.rolloverCap);
+    const pct=Math.min(100,Math.round(eb/CFG.cap*100));
+    t.innerHTML+=`<div class="yr-row"><div class="yr-yr">${y}</div><div class="yr-num">${acc.toFixed(1)}h</div><div class="yr-num">${used.toFixed(1)}h</div><div class="yr-num" style="color:${acc-used>=0?'var(--grn)':'var(--red)'}">${acc-used>=0?'+':''}${(acc-used).toFixed(1)}h</div><div><div class="yr-num">${eb.toFixed(1)}h</div><div class="bar-bg" style="margin-top:4px"><div class="bar-fill" style="width:${pct}%;background:var(--red)"></div></div></div><div class="yr-num" style="color:${excess>0?'var(--red)':'var(--grn)'}">${excess>0?'-'+excess.toFixed(1)+'h':'OK'}</div></div>`;
+  });
+  const sm=document.getElementById('sum-metrics');
+  const vals=years.slice(0,3).map(y=>getBalAt(toS(new Date(y,11,31)),pm));
+  sm.innerHTML=years.slice(0,3).map((y,i)=>`<div class="mc ${vals[i]>=CFG.cap-5?'warn':''}"><div class="lbl">End of ${y}</div><div class="val">${vals[i].toFixed(1)}h</div><div class="sub">${vals[i]>=CFG.cap?'at cap':'of '+CFG.cap+'h cap'}</div></div>`).join('');
+}
+function renderTripChart(){
+  const list=[...TRIPS].sort((a,b)=>a.s-b.s).filter(t=>getTripHrs(t)>0);
+  const ctx=document.getElementById('tripChart').getContext('2d');
+  if(tripChart)tripChart.destroy();
+  tripChart=new Chart(ctx,{type:'bar',data:{labels:list.map(t=>t.name),datasets:[{label:'PTO hrs',data:list.map(t=>getTripHrs(t)),backgroundColor:list.map(t=>t.status==='approved'?'#C0392B':t.status==='requested'?'#EF9F27':'#aaa')}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.parsed.x.toFixed(1)+'h'}}},scales:{x:{ticks:{color:'#888',font:{size:10},callback:v=>v+'h'},grid:{color:'rgba(128,128,128,0.06)'},border:{display:false}},y:{ticks:{color:'#888',font:{size:10}},grid:{display:false}}}}});
+}
+function initSettingsFields(){
+  document.getElementById('set-accrual').value=CFG.accrual;
+  document.getElementById('set-period').value=CFG.accrualPer;
+  document.getElementById('set-cap').value=CFG.cap;
+  document.getElementById('set-neg').value=CFG.negLimit;
+  document.getElementById('set-rollover').value=CFG.rolloverCap;
+  document.getElementById('set-proj-end').value=toISO(fromS(PROJ_END));
+  document.getElementById('set-apikey').value=CLOUD_KEY;
+  document.getElementById('set-binid').value=CLOUD_BIN;
+  if(CLOUD_KEY&&CLOUD_BIN)setCloudStatus('connected','Connected — Bin ID: '+CLOUD_BIN.substring(0,8)+'…');
+}
+function setQR(y){document.getElementById('set-proj-end').value=toISO(new Date(TODAY.getFullYear()+y,TODAY.getMonth(),TODAY.getDate()));}
+function saveProjRange(){
+  const d=fromISO(document.getElementById('set-proj-end').value);if(!d)return;
+  PROJ_END=toS(d);localSave();renderAll();
+  document.getElementById('proj-confirm').textContent='Updated to '+fmtD(d);
+  setTimeout(()=>{document.getElementById('proj-confirm').textContent='';},3000);
+}
+function syncBalance(){
+  const bal=parseFloat(document.getElementById('set-bal').value);
+  const d=fromISO(document.getElementById('set-bal-date').value);
+  if(isNaN(bal)||!d)return;
+  SYNC={bal,date:toS(d)};localSave();renderAll();
+  document.getElementById('sync-badge').textContent='synced '+fmtS(d);
+  document.getElementById('sync-badge').className='sync-badge synced';
+  const pm=buildPTOMap();const cur=getBalAt(TSERIAL,pm);
+  document.getElementById('sync-drift').textContent=`Started ${bal.toFixed(1)}h on ${fmtD(d)} → projected ${cur.toFixed(1)}h today.`;
+}
+function clearSync(){
+  SYNC={bal:null,date:null};localSave();renderAll();
+  document.getElementById('sync-badge').textContent='not synced';
+  document.getElementById('sync-badge').className='sync-badge stale';
+  document.getElementById('sync-drift').textContent='';
+}
+function saveSettings(){
+  CFG.accrual=parseFloat(document.getElementById('set-accrual').value)||CFG.accrual;
+  CFG.accrualPer=parseInt(document.getElementById('set-period').value)||CFG.accrualPer;
+  CFG.cap=parseFloat(document.getElementById('set-cap').value)||CFG.cap;
+  CFG.negLimit=parseFloat(document.getElementById('set-neg').value)||CFG.negLimit;
+  CFG.rolloverCap=parseFloat(document.getElementById('set-rollover').value)||CFG.rolloverCap;
+  localSave();renderAll();
+}
+function exportSummary(){
+  const pm=buildPTOMap();const cur=getBalAt(TSERIAL,pm);
+  const upcoming=[...TRIPS].filter(t=>t.e>=TSERIAL).sort((a,b)=>a.s-b.s);
+  const ey=fromS(PROJ_END).getFullYear();const sy=TODAY.getFullYear();
+  const years=[];for(let y=sy;y<=Math.min(ey,sy+4);y++)years.push(y);
+  let yrRows='';
+  years.forEach(y=>{
+    const ys=toS(new Date(y,0,1)),ye=toS(new Date(y,11,31));
+    let acc=0,used=0,bal=getBalAt(ys-1,pm),last=ys;
+    for(let s=ys;s<=ye;s++){if(s-last>=CFG.accrualPer){const add=Math.min(CFG.accrual,CFG.cap-bal);acc+=Math.max(0,add);bal=Math.min(bal+CFG.accrual,CFG.cap);last=s;}if(pm[s]){used+=pm[s];bal=Math.max(bal-pm[s],CFG.negLimit);}}
+    const eb=getBalAt(ye,pm);const excess=Math.max(0,eb-CFG.rolloverCap);
+    yrRows+=`<tr><td>${y}</td><td>${acc.toFixed(1)}h</td><td>${used.toFixed(1)}h</td><td style="color:${acc-used>=0?'#3B6D11':'#C0392B'}">${acc-used>=0?'+':''}${(acc-used).toFixed(1)}h</td><td>${eb.toFixed(1)}h</td><td style="color:${excess>0?'#C0392B':'#3B6D11'}">${excess>0?'-'+excess.toFixed(1)+'h':'OK'}</td></tr>`;
+  });
+  const html=`<!DOCTYPE html><html><head><title>PTO Summary — ${fmtD(TODAY)}</title><meta charset="UTF-8"><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:'Helvetica Neue',Arial,sans-serif;padding:40px;color:#1a1a1a;max-width:860px;margin:0 auto}h1{font-size:22px;font-weight:600;margin-bottom:4px;letter-spacing:-.3px}.sub{color:#888;font-size:12px;margin-bottom:28px;font-family:monospace}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:28px}.card{background:#f5f5f4;border-radius:9px;padding:15px}.card .l{font-size:10px;color:#888;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px;font-family:monospace}.card .v{font-size:21px;font-weight:600}h2{font-size:14px;font-weight:600;margin:24px 0 12px;padding-top:22px;border-top:1px solid #eee}table{width:100%;border-collapse:collapse;font-size:12px;font-family:monospace}th{text-align:left;padding:8px 10px;background:#f5f5f4;font-size:10px;color:#666;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid #e5e5e5}td{padding:9px 10px;border-bottom:1px solid #f0f0f0}tr:last-child td{border-bottom:none}.badge{display:inline-block;font-size:10px;padding:2px 7px;border-radius:4px;font-weight:500}.ap{background:#FAEEE8;color:#8B1A1A}.rq{background:#FAEEDA;color:#854F0B}.tn{background:#f5f5f4;color:#666}@media print{body{padding:24px}@page{margin:1.5cm}}</style></head><body>
+  <h1>PTO Summary</h1><div class="sub">Generated ${fmtD(TODAY)} &nbsp;·&nbsp; Walton Roberts &nbsp;·&nbsp; Brown &amp; Root Industrial Services</div>
+  <div class="grid"><div class="card"><div class="l">Current balance</div><div class="v">${cur.toFixed(1)}h</div></div><div class="card"><div class="l">Accrual rate</div><div class="v">6.15h / 2wks</div></div><div class="card"><div class="l">Balance cap</div><div class="v">${CFG.cap}h</div></div></div>
+  <h2>Upcoming trips</h2>
+  <table><thead><tr><th>Trip</th><th>Start</th><th>End</th><th>Status</th><th>PTO hrs</th><th>Destination</th></tr></thead><tbody>${upcoming.map(t=>`<tr><td>${t.name}</td><td>${fmtS(fromS(t.s))}</td><td>${fmtS(fromS(t.e))}</td><td><span class="badge ${t.status==='approved'?'ap':t.status==='requested'?'rq':'tn'}">${t.status}</span></td><td>${getTripHrs(t).toFixed(1)}h</td><td>${t.dest||'—'}</td></tr>`).join('')}</tbody></table>
+  <h2>Year-over-year summary</h2>
+  <table><thead><tr><th>Year</th><th>Accrued</th><th>Used</th><th>Net</th><th>End balance</th><th>Rollover</th></tr></thead><tbody>${yrRows}</tbody></table>
+  </body></html>`;
+  const w=window.open('','_blank');if(w){w.document.write(html);w.document.close();setTimeout(()=>w.print(),400);}
+}
+function showTab(id){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));
+  document.querySelectorAll('.nav-item,.bnav-item').forEach(t=>t.classList.remove('on'));
+  document.getElementById('tab-'+id).classList.add('on');
+  document.querySelectorAll(`[data-tab="${id}"]`).forEach(el=>el.classList.add('on'));
+  document.getElementById('page-title').textContent=PAGE_TITLES[id]||id;
+  if(id==='calendar')renderCalendar();
+  if(id==='timeline'){buildTLBtns();setTLYear(tlYear);}
+  if(id==='summary'){renderSummary();setTimeout(renderTripChart,80);}
+  if(id==='trips')renderLogs();
+  if(id==='settings')initSettingsFields();
+}
+document.querySelectorAll('.modal-overlay').forEach(o=>{o.addEventListener('click',e=>{if(e.target===o)o.classList.remove('open');});});
+document.getElementById('sb-date').textContent=fmtD(TODAY);
+if(CLOUD_KEY&&CLOUD_BIN){cloudConnected=true;setCloudStatus('connected','Connected — Bin ID: '+CLOUD_BIN.substring(0,8)+'…');}
+function renderAll(){
+  renderMetrics();renderUpcoming();renderAllTrips();renderRollover();renderLogs();renderCalendar();buildTLBtns();
+  if(document.getElementById('tab-summary').classList.contains('on')){renderSummary();setTimeout(renderTripChart,80);}
+  if(document.getElementById('tab-timeline').classList.contains('on'))setTLYear(tlYear);
+  setTimeout(renderMainChart,80);
+}
+renderAll();
+</script>
+</body>
+</html>
