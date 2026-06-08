@@ -85,6 +85,18 @@ html,body{height:100%;overflow:hidden}
 .tc-stats{display:flex;gap:10px}
 .tc-stat .n{font-size:15px;font-weight:600;color:var(--ink)}.tc-stat .u{font-size:9px;color:var(--ink3);font-family:var(--mono)}
 .tc-adjusted{font-size:10px;font-family:var(--mono);color:var(--amb);margin-top:4px}
+.tc-feas{font-size:10px;font-family:var(--mono);margin-top:6px;padding:3px 7px;border-radius:5px;display:inline-block;font-weight:500}
+.feas-ok{background:var(--grnl);color:var(--grn)}
+.feas-warn{background:var(--ambl);color:var(--amb)}
+.feas-bad{background:var(--redl);color:var(--redt)}
+@media(min-width:701px){#dash-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.hol-row{display:grid;grid-template-columns:90px 1fr 30px;gap:8px;align-items:center;padding:6px 0;border-bottom:0.5px solid var(--bdr);font-size:11px;font-family:var(--mono);color:var(--ink2)}
+.hol-row:last-child{border-bottom:none}
+.hol-row .hd{color:var(--ink);font-weight:500}
+.hol-del{background:none;border:none;color:var(--ink3);cursor:pointer;font-size:15px;width:26px;height:26px;border-radius:4px;display:flex;align-items:center;justify-content:center}
+.hol-del:hover{background:var(--redl);color:var(--red)}
+.hol-add-row{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;margin-top:10px}
+@media(max-width:700px){.hol-add-row{grid-template-columns:1fr 1fr}}
 .weather-strip{display:flex;gap:5px;margin-top:8px;padding-top:8px;border-top:0.5px solid var(--bdr);flex-wrap:wrap}
 .wx-day{text-align:center;font-size:9px;font-family:var(--mono);color:var(--ink2);min-width:32px}
 .wx-day .wx-temp{color:var(--ink);font-weight:600;font-size:10px}
@@ -398,11 +410,11 @@ input[type=checkbox]{accent-color:var(--red);width:14px;height:14px;cursor:point
             <div id="cloud-status-box" class="cloud-status disconnected">Not connected — data is local only</div>
             <div class="sett-row"><label>JSONBin API key</label><input type="password" id="set-apikey" placeholder="$2b$10$..."></div>
             <div class="sett-row"><label>Bin ID</label><input type="text" id="set-binid" placeholder="6507f3e..."></div>
-            <div class="sett-hint">Free at jsonbin.io — see the setup guide below for instructions.</div>
+            <div class="sett-hint">Free at jsonbin.io — see the setup guide below. Once connected, this device loads the latest on open and saves automatically after every change. The buttons below force a manual sync if you ever need one.</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
               <button class="btn-primary btn-sm" onclick="saveCloudCreds()">Connect</button>
-              <button class="btn-ghost btn-sm" onclick="pushToCloud()">Push to cloud</button>
-              <button class="btn-ghost btn-sm" onclick="pullFromCloud()">Pull from cloud</button>
+              <button class="btn-ghost btn-sm" onclick="pushToCloud()">Save to cloud now</button>
+              <button class="btn-ghost btn-sm" onclick="pullFromCloud()">Load from cloud</button>
               <button class="btn-ghost btn-sm" onclick="clearCloudCreds()">Disconnect</button>
             </div>
             <div class="sync-status-row" id="sync-status-row"></div>
@@ -419,6 +431,22 @@ input[type=checkbox]{accent-color:var(--red);width:14px;height:14px;cursor:point
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12" y2="18"/></svg>
               How to open on phone
             </button>
+          </div>
+
+          <!-- COMPANY HOLIDAYS -->
+          <div class="sett-section">
+            <h3>Company holidays</h3>
+            <div class="sett-hint" style="margin-top:0">Generated automatically every year. Trips skip these days so you never spend PTO on a paid holiday. Remove any your company does not observe, or add your own.</div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+              <label style="font-size:10px;font-family:var(--mono);color:var(--ink2)">Show year</label>
+              <select id="hol-year" onchange="renderHolidayList()" style="font-family:var(--mono);font-size:12px;padding:5px 8px;border:0.5px solid var(--bdr2);border-radius:7px;background:var(--bg);color:var(--ink)"></select>
+            </div>
+            <div id="hol-list"></div>
+            <div class="hol-add-row">
+              <div><label style="font-size:10px;font-family:var(--mono);color:var(--ink2);display:block;margin-bottom:3px">Date</label><input type="date" id="hol-add-date" style="font-family:var(--mono);font-size:12px;padding:7px 9px;border:0.5px solid var(--bdr2);border-radius:7px;background:var(--bg);color:var(--ink);width:100%"></div>
+              <div><label style="font-size:10px;font-family:var(--mono);color:var(--ink2);display:block;margin-bottom:3px">Name</label><input type="text" id="hol-add-name" placeholder="e.g. Floating holiday" style="font-family:var(--mono);font-size:12px;padding:7px 9px;border:0.5px solid var(--bdr2);border-radius:7px;background:var(--bg);color:var(--ink);width:100%"></div>
+              <button class="btn-primary btn-sm" onclick="addHoliday()">Add</button>
+            </div>
           </div>
         </div>
         <div>
@@ -459,6 +487,26 @@ input[type=checkbox]{accent-color:var(--red);width:14px;height:14px;cursor:point
               <button class="btn-primary btn-sm" onclick="saveSettings()">Save settings</button>
               <button class="btn-primary" onclick="exportSummary()">Export &amp; print</button>
             </div>
+          </div>
+
+          <!-- CALENDAR EXPORT -->
+          <div class="sett-section">
+            <h3>Calendar export</h3>
+            <div class="sett-hint" style="margin-top:0">Download your approved trips as an .ics file, then open it to add them to your work or personal calendar.</div>
+            <button class="btn-primary btn-sm" onclick="exportICS()">Download calendar file (.ics)</button>
+            <div id="ics-confirm" style="margin-top:8px;font-size:11px;font-family:var(--mono);color:var(--grn)"></div>
+          </div>
+
+          <!-- BACKUP & RESTORE -->
+          <div class="sett-section">
+            <h3>Backup &amp; restore</h3>
+            <div class="sett-hint" style="margin-top:0">Save a copy of all your data to a file you control, separate from the cloud. Import it to restore on any device.</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn-primary btn-sm" onclick="exportBackup()">Export backup (.json)</button>
+              <button class="btn-ghost btn-sm" onclick="document.getElementById('import-file').click()">Import backup</button>
+              <input type="file" id="import-file" accept="application/json,.json" style="display:none" onchange="importBackup(event)">
+            </div>
+            <div id="backup-confirm" style="margin-top:8px;font-size:11px;font-family:var(--mono);color:var(--grn)"></div>
           </div>
         </div>
       </div>
@@ -549,15 +597,40 @@ const TODAY=new Date();TODAY.setHours(0,0,0,0);
 const TSERIAL=toS(TODAY);
 const PAGE_TITLES={dashboard:'Dashboard',trips:'All Trips',calendar:'Calendar',timeline:'Timeline',simulator:'Simulator',summary:'Year Summary',settings:'Settings'};
 
-const HOLS=[
-  {s:45658,n:"New Year's Day"},{s:45765,n:"Good Friday"},{s:45803,n:"Memorial Day"},{s:45842,n:"Independence Day"},{s:45901,n:"Labor Day"},{s:45988,n:"Thanksgiving"},{s:45989,n:"Day After Thanksgiving"},{s:46016,n:"Christmas"},
-  {s:46023,n:"New Year's Day"},{s:46115,n:"Good Friday"},{s:46167,n:"Memorial Day"},{s:46209,n:"Independence Day"},{s:46272,n:"Labor Day"},{s:46352,n:"Thanksgiving"},{s:46353,n:"Day After Thanksgiving"},{s:46381,n:"Christmas"},
-  {s:46388,n:"New Year's Day"},{s:46472,n:"Good Friday"},{s:46538,n:"Memorial Day"},{s:46573,n:"Independence Day"},{s:46636,n:"Labor Day"},{s:46716,n:"Thanksgiving"},{s:46717,n:"Day After Thanksgiving"},{s:46748,n:"Christmas"},
-  {s:47117,n:"New Year's Day"},{s:47222,n:"Memorial Day"},{s:47260,n:"Independence Day"},{s:47337,n:"Labor Day"},{s:47469,n:"Christmas"},
-  {s:47483,n:"New Year's Day"},{s:47588,n:"Memorial Day"},{s:47626,n:"Independence Day"},{s:47703,n:"Labor Day"},{s:47835,n:"Christmas"}
-];
-const HSET=new Set(HOLS.map(h=>h.s));
-const HMAP={};HOLS.forEach(h=>{HMAP[h.s]=h.n});
+// ── HOLIDAY ENGINE (rule based, never expires) ───────────────────────
+// Helpers
+function nthWeekday(y,m,wd,n){let c=0;for(let d=1;d<=31;d++){const dt=new Date(y,m,d);if(dt.getMonth()!==m)break;if(dt.getDay()===wd){c++;if(c===n)return dt;}}return null;}
+function lastWeekday(y,m,wd){for(let d=31;d>=1;d--){const dt=new Date(y,m,d);if(dt.getMonth()!==m)continue;if(dt.getDay()===wd)return dt;}return null;}
+function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,mth=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*mth+114)/31),da=((h+l-7*mth+114)%31)+1;return new Date(y,mo-1,da);}
+// Standard observed-day rule: Saturday holiday is taken the Friday before, Sunday the Monday after
+function observedDay(d){const wd=d.getDay();const r=new Date(d);if(wd===6)r.setDate(r.getDate()-1);else if(wd===0)r.setDate(r.getDate()+1);return r;}
+// Standard company holiday set for a given year
+function genHolidaysForYear(y){
+  const out=[];
+  out.push({d:observedDay(new Date(y,0,1)),n:"New Year's Day"});
+  const es=easter(y);const gf=new Date(es);gf.setDate(gf.getDate()-2);out.push({d:gf,n:"Good Friday"});
+  out.push({d:lastWeekday(y,4,1),n:"Memorial Day"});
+  out.push({d:observedDay(new Date(y,6,4)),n:"Independence Day"});
+  out.push({d:nthWeekday(y,8,1,1),n:"Labor Day"});
+  const tg=nthWeekday(y,10,4,4);out.push({d:tg,n:"Thanksgiving"});
+  const dat=new Date(tg);dat.setDate(dat.getDate()+1);out.push({d:dat,n:"Day After Thanksgiving"});
+  out.push({d:observedDay(new Date(y,11,25)),n:"Christmas"});
+  return out.map(h=>({s:toS(h.d),n:h.n}));
+}
+// HOLS, HSET, HMAP are rebuilt from rules + user customizations stored in CFG
+let HOLS=[],HSET=new Set(),HMAP={};
+function rebuildHolidays(){
+  const y0=new Date().getFullYear()-1,y1=new Date().getFullYear()+8;
+  let base=[];
+  for(let y=y0;y<=y1;y++)base=base.concat(genHolidaysForYear(y));
+  const removed=new Set((CFG.holidayRemoved||[]));
+  base=base.filter(h=>!removed.has(h.s));
+  (CFG.holidayCustom||[]).forEach(h=>base.push({s:h.s,n:h.n}));
+  // dedupe by serial (custom overrides)
+  const map={};base.forEach(h=>{map[h.s]=h.n;});
+  HMAP=map;HSET=new Set(Object.keys(map).map(Number));
+  HOLS=Object.keys(map).map(k=>({s:Number(k),n:map[k]})).sort((a,b)=>a.s-b.s);
+}
 
 // ── STORAGE ──────────────────────────────────────────────────────────
 function localLoad(){try{const r=localStorage.getItem('pto_sync_v1');if(r)return JSON.parse(r);}catch(e){}return null;}
@@ -581,65 +654,144 @@ let CFG=saved&&saved.settings?saved.settings:{startSerial:45968,startBal:37.31,a
 let SYNC=saved&&saved.sync?saved.sync:{bal:null,date:null};
 let nextId=saved&&saved.nextId?saved.nextId:10;
 let PROJ_END=saved&&saved.projEnd?saved.projEnd:DEF_END;
+function normalizeCFG(){if(!CFG.holidayCustom)CFG.holidayCustom=[];if(!CFG.holidayRemoved)CFG.holidayRemoved=[];}
+normalizeCFG();rebuildHolidays();
 
 // Cloud creds stored separately (never pushed to cloud for security)
 let CLOUD_KEY=localStorage.getItem('pto_cloud_key')||'';
 let CLOUD_BIN=localStorage.getItem('pto_cloud_bin')||'';
 let lastCloudSync=null;
 let cloudConnected=false;
+// Sync-safety state
+let lastPulledStamp=localStorage.getItem('pto_last_stamp')||null; // remote stamp we last adopted
+let DIRTY=localStorage.getItem('pto_dirty')==='1';                // unsynced local edits exist
+let autoPushTimer=null;
+let pushing=false; // guards against a manual and background save firing at once
+let suppressDirty=false; // true while applying a cloud payload so it does not re-mark dirty
 
 // ── CLOUD SYNC ───────────────────────────────────────────────────────
 function getCloudPayload(){
   return{trips:TRIPS,logs:LOGS,settings:CFG,sync:SYNC,nextId,projEnd:PROJ_END,lastUpdated:new Date().toISOString()};
 }
 function applyCloudPayload(data){
+  suppressDirty=true;
   if(data.trips)TRIPS=data.trips.map(t=>({adjustments:{},dest:'',...t}));
   if(data.logs)LOGS=data.logs;
   if(data.settings)CFG=data.settings;
   if(data.sync)SYNC=data.sync;
   if(data.nextId)nextId=data.nextId;
   if(data.projEnd)PROJ_END=data.projEnd;
+  normalizeCFG();rebuildHolidays();
+  lastPulledStamp=data.lastUpdated||new Date(0).toISOString();
+  localStorage.setItem('pto_last_stamp',lastPulledStamp);
+  setDirty(false);
   localSave();renderAll();
+  if(CLOUD_KEY&&CLOUD_BIN){lastCloudSync=new Date();setCloudStatus('connected','Loaded '+lastCloudSync.toLocaleTimeString());}
+  suppressDirty=false;
+}
+function setDirty(v){DIRTY=v;localStorage.setItem('pto_dirty',v?'1':'0');updateSyncIndicator();}
+// Called after any local data change
+function markDirty(){if(suppressDirty)return;setDirty(true);scheduleAutoPush();}
+function persist(){localSave();markDirty();}
+function scheduleAutoPush(){
+  if(!(CLOUD_KEY&&CLOUD_BIN))return;
+  clearTimeout(autoPushTimer);
+  autoPushTimer=setTimeout(()=>{pushToCloud({silent:true});},2500);
+}
+function updateSyncIndicator(){
+  const lbl=document.getElementById('cloud-btn-label');
+  const dot=document.getElementById('sb-dot');
+  if(!(CLOUD_KEY&&CLOUD_BIN)){if(lbl)lbl.textContent='Sync';if(dot)dot.className='sync-dot';return;}
+  if(lbl)lbl.textContent=DIRTY?'Saving…':'Synced';
+  if(dot)dot.className='sync-dot'+(DIRTY?'':' synced');
 }
 function setCloudStatus(type,msg){
   const box=document.getElementById('cloud-status-box');
-  if(!box)return;
-  box.className='cloud-status '+type;
-  box.textContent=msg;
+  if(box){box.className='cloud-status '+type;box.textContent=msg;}
   const btn=document.getElementById('cloud-btn-label');
-  if(btn)btn.textContent=type==='connected'?'Synced':type==='syncing'?'Syncing…':'Sync';
+  if(btn)btn.textContent=type==='connected'?(DIRTY?'Saving…':'Synced'):type==='syncing'?'Syncing…':type==='error'?'Sync error':'Sync';
 }
-async function pushToCloud(){
-  if(!CLOUD_KEY||!CLOUD_BIN){alert('Connect cloud sync first in Settings.');return;}
-  setCloudStatus('syncing','Pushing to cloud…');
+// Fetch only the latest remote stamp (lightweight conflict check)
+async function fetchRemoteStamp(){
   try{
+    const r=await fetch(`https://api.jsonbin.io/v3/b/${CLOUD_BIN}/latest`,{headers:{'X-Master-Key':CLOUD_KEY}});
+    if(!r.ok)return null;
+    const j=await r.json();
+    return{stamp:(j.record&&j.record.lastUpdated)||new Date(0).toISOString(),record:j.record};
+  }catch(e){return null;}
+}
+async function pushToCloud(opts){
+  opts=opts||{};
+  if(!CLOUD_KEY||!CLOUD_BIN){if(!opts.silent)alert('Connect cloud sync first in Settings.');return;}
+  if(pushing){if(opts.silent)scheduleAutoPush();return;} // a save is already in flight; reschedule if background
+  pushing=true;
+  try{
+    // Conflict guard: do not silently clobber newer data from another device
+    if(!opts.force){
+      const remote=await fetchRemoteStamp();
+      if(remote&&lastPulledStamp&&remote.stamp>lastPulledStamp){
+        if(opts.silent){
+          setCloudStatus('error','Cloud has newer data. Open Sync to resolve');
+          return;
+        }else{
+          if(!confirm('The cloud has newer data from another device. Overwrite it with this device\u2019s data?\n\nOK = overwrite cloud\nCancel = keep cloud (no push)'))return;
+        }
+      }
+    }
+    setCloudStatus('syncing','Saving to cloud…');
+    const payload=getCloudPayload();
     const r=await fetch(`https://api.jsonbin.io/v3/b/${CLOUD_BIN}`,{
       method:'PUT',
       headers:{'Content-Type':'application/json','X-Master-Key':CLOUD_KEY,'X-Bin-Private':'true'},
-      body:JSON.stringify(getCloudPayload())
+      body:JSON.stringify(payload)
     });
     if(!r.ok)throw new Error('HTTP '+r.status);
-    lastCloudSync=new Date();
-    cloudConnected=true;
-    setCloudStatus('connected','Synced — '+fmtD(lastCloudSync));
-    document.getElementById('sync-status-row').textContent='Last pushed: '+lastCloudSync.toLocaleTimeString();
+    lastCloudSync=new Date();cloudConnected=true;
+    lastPulledStamp=payload.lastUpdated;localStorage.setItem('pto_last_stamp',lastPulledStamp);
+    setDirty(false);
+    setCloudStatus('connected','Saved '+lastCloudSync.toLocaleTimeString());
+    const sr=document.getElementById('sync-status-row');if(sr)sr.textContent='Last pushed: '+lastCloudSync.toLocaleTimeString();
   }catch(e){setCloudStatus('error','Push failed: '+e.message);}
+  finally{pushing=false;}
 }
-async function pullFromCloud(){
-  if(!CLOUD_KEY||!CLOUD_BIN){alert('Connect cloud sync first in Settings.');return;}
-  setCloudStatus('syncing','Pulling from cloud…');
+async function pullFromCloud(opts){
+  opts=opts||{};
+  if(!CLOUD_KEY||!CLOUD_BIN){if(!opts.silent)alert('Connect cloud sync first in Settings.');return;}
+  setCloudStatus('syncing','Loading from cloud…');
   try{
-    const r=await fetch(`https://api.jsonbin.io/v3/b/${CLOUD_BIN}/latest`,{
-      headers:{'X-Master-Key':CLOUD_KEY}
-    });
+    const r=await fetch(`https://api.jsonbin.io/v3/b/${CLOUD_BIN}/latest`,{headers:{'X-Master-Key':CLOUD_KEY}});
     if(!r.ok)throw new Error('HTTP '+r.status);
     const json=await r.json();
+    if(!json.record||(!json.record.trips&&!opts.allowEmpty)){setCloudStatus('connected','Cloud is empty');return;}
     applyCloudPayload(json.record);
-    lastCloudSync=new Date();
-    cloudConnected=true;
-    setCloudStatus('connected','Pulled — '+fmtD(lastCloudSync));
-    document.getElementById('sync-status-row').textContent='Last pulled: '+lastCloudSync.toLocaleTimeString();
+    lastCloudSync=new Date();cloudConnected=true;
+    setCloudStatus('connected','Loaded '+lastCloudSync.toLocaleTimeString());
+    const sr=document.getElementById('sync-status-row');if(sr)sr.textContent='Last pulled: '+lastCloudSync.toLocaleTimeString();
   }catch(e){setCloudStatus('error','Pull failed: '+e.message);}
+}
+// Runs on app open and right after connecting. Reconciles this device with the cloud.
+async function initSync(){
+  if(!(CLOUD_KEY&&CLOUD_BIN))return;
+  cloudConnected=true;updateSyncIndicator();
+  setCloudStatus('syncing','Checking cloud…');
+  const remote=await fetchRemoteStamp();
+  if(!remote){setCloudStatus('error','Could not reach cloud');return;}
+  const remoteHasData=remote.record&&remote.record.trips;
+  const remoteNewer=lastPulledStamp?remote.stamp>lastPulledStamp:remoteHasData;
+  if(remoteNewer&&remoteHasData){
+    if(DIRTY){
+      const keepCloud=confirm('This device has unsynced changes, and the cloud has newer data from your other device.\n\nOK = load the cloud version (replaces this device\u2019s unsynced changes)\nCancel = keep this device\u2019s changes and push them up');
+      if(keepCloud){applyCloudPayload(remote.record);}
+      else{await pushToCloud({force:true});}
+    }else{
+      applyCloudPayload(remote.record);
+    }
+  }else{
+    // Cloud is same or older. If we have local edits, push them up.
+    if(!remoteHasData&&(TRIPS.length||LOGS.length)){await pushToCloud({force:true});}
+    else if(DIRTY){await pushToCloud({force:true});}
+    else{setCloudStatus('connected','Up to date');}
+  }
 }
 function saveCloudCreds(){
   const key=document.getElementById('set-apikey').value.trim();
@@ -649,16 +801,19 @@ function saveCloudCreds(){
   localStorage.setItem('pto_cloud_key',key);
   localStorage.setItem('pto_cloud_bin',bin);
   cloudConnected=true;
-  setCloudStatus('connected','Connected — ready to sync');
-  document.getElementById('sync-status-row').textContent='Connected. Use Push / Pull to sync data.';
+  setCloudStatus('connected','Connected — reconciling…');
+  const sr=document.getElementById('sync-status-row');if(sr)sr.textContent='Connected. Reconciling with cloud…';
+  initSync();
 }
 function clearCloudCreds(){
   CLOUD_KEY='';CLOUD_BIN='';
   localStorage.removeItem('pto_cloud_key');localStorage.removeItem('pto_cloud_bin');
   cloudConnected=false;
   setCloudStatus('disconnected','Not connected — data is local only');
-  document.getElementById('sync-status-row').textContent='';
-  document.getElementById('set-apikey').value='';document.getElementById('set-binid').value='';
+  const sr=document.getElementById('sync-status-row');if(sr)sr.textContent='';
+  const ak=document.getElementById('set-apikey');if(ak)ak.value='';
+  const bi=document.getElementById('set-binid');if(bi)bi.value='';
+  updateSyncIndicator();
 }
 function openCloudModal(){
   const connected=CLOUD_KEY&&CLOUD_BIN;
@@ -746,11 +901,30 @@ function buildPTOMap(excludeId){
       if(t.adjustments&&t.adjustments[s]!==undefined)h=parseFloat(t.adjustments[s])||0;
       else if(t.hpd==='auto')h=(dow>=1&&dow<=4)?9:4;
       else h=parseFloat(t.hpd)||0;
-      if(h>0)map[s]=(map[s]||0)+h;
+      if(h>0)map[s]=Math.max(map[s]||0,h); // a single day costs at most one day of PTO, even if trips overlap
     }
   });
-  LOGS.forEach(l=>{map[l.s]=(map[l.s]||0)+l.hrs;});
+  LOGS.forEach(l=>{map[l.s]=Math.max(map[l.s]||0,l.hrs);});
   return map;
+}
+function tripWorkDays(t){const set=new Set();for(let s=t.s;s<=t.e;s++){const d=fromS(s);const dow=d.getDay();if(dow===0||dow===6||HSET.has(s))continue;set.add(s);}return set;}
+function findOverlaps(){
+  const res=[];const arr=[...TRIPS].sort((a,b)=>a.s-b.s);
+  for(let i=0;i<arr.length;i++){
+    const di=tripWorkDays(arr[i]);
+    for(let j=i+1;j<arr.length;j++){
+      if(arr[j].s>arr[i].e)break;
+      const dj=tripWorkDays(arr[j]);
+      const shared=[...di].filter(s=>dj.has(s)).sort((a,b)=>a-b);
+      if(shared.length)res.push({a:arr[i],b:arr[j],days:shared});
+    }
+  }
+  return res;
+}
+function overlapsWith(s,e,excludeId){
+  const a=new Set();for(let x=s;x<=e;x++){const d=fromS(x);const dow=d.getDay();if(dow===0||dow===6||HSET.has(x))continue;a.add(x);}
+  for(const t of TRIPS){if(t.id===excludeId)continue;if(t.e<s||t.s>e)continue;const dj=tripWorkDays(t);const shared=[...a].filter(x=>dj.has(x));if(shared.length)return{trip:t,days:shared.sort((x,y)=>x-y)};}
+  return null;
 }
 function getEff(){return SYNC.bal!==null&&SYNC.date?{serial:SYNC.date,bal:SYNC.bal}:{serial:CFG.startSerial,bal:CFG.startBal};}
 function getBalAt(target,pm){
@@ -766,6 +940,24 @@ function getBalAt(target,pm){
 function getTripHrs(t){return calcPTO(t.s,t.e,t.hpd,t.adjustments);}
 function getBaseHrs(t){return calcPTO(t.s,t.e,t.hpd,{});}
 function getTripDays(t){let c=0;for(let s=t.s;s<=t.e;s++){const d=fromS(s);if(d.getDay()!==0&&d.getDay()!==6)c++;}return c;}
+function lowestProjected(pm){
+  const{serial:ss,bal:sb}=getEff();
+  let bal=sb,last=ss,minBal=Infinity,minS=Math.max(ss,TSERIAL);
+  for(let s=ss;s<=PROJ_END;s++){
+    if(s>ss&&s-last>=CFG.accrualPer){bal=Math.min(bal+CFG.accrual,CFG.cap);last=s;}
+    if(pm&&pm[s])bal=Math.max(bal-pm[s],CFG.negLimit);
+    if(s>=TSERIAL&&bal<minBal){minBal=bal;minS=s;}
+  }
+  if(minBal===Infinity){minBal=getBalAt(TSERIAL,pm);minS=TSERIAL;}
+  return{bal:minBal,serial:minS};
+}
+function nextAccrual(){
+  const ss=getEff().serial;
+  if(TSERIAL<ss)return{serial:ss+CFG.accrualPer,days:ss+CFG.accrualPer-TSERIAL};
+  const k=Math.floor((TSERIAL-ss)/CFG.accrualPer)+1;
+  const na=ss+k*CFG.accrualPer;
+  return{serial:na,days:na-TSERIAL};
+}
 
 // Weather
 const wxCache={};
@@ -838,6 +1030,7 @@ function updateAdj(input){
   if(trip){if(!trip.adjustments)trip.adjustments={};trip.adjustments[s]=parseFloat(input.value)||0;}
   let total=0;document.querySelectorAll('.adj-row input').forEach(i=>{total+=parseFloat(i.value)||0;});
   document.getElementById('adj-total').textContent=total.toFixed(1);
+  persist();
 }
 function mCalc(){
   const s=fromISO(document.getElementById('m-start').value);
@@ -851,7 +1044,10 @@ function mCalc(){
   document.getElementById('mp-hrs').textContent=hrs.toFixed(1)+'h';
   document.getElementById('mp-bef').textContent=bef.toFixed(1)+'h';
   const ae=document.getElementById('mp-aft');ae.textContent=aft.toFixed(1)+'h';ae.className='v '+(aft>40?'g':aft>0?'y':'r');
-  document.getElementById('mp-verdict').textContent=aft>=0?`Ends with ${aft.toFixed(1)}h remaining.`:`Goes ${Math.abs(aft).toFixed(1)}h negative (limit: ${CFG.negLimit}h).`;
+  let verdict=aft>=0?`Ends with ${aft.toFixed(1)}h remaining.`:`Goes ${Math.abs(aft).toFixed(1)}h negative (limit: ${CFG.negLimit}h).`;
+  const ov=overlapsWith(toS(s),toS(e),editingId);
+  if(ov){const ds=ov.days.map(x=>fmtS(fromS(x))).join(', ');verdict+=`<br><span style="color:var(--amb)">Overlaps ${ov.trip.name} on ${ds}. Shared days are counted once.</span>`;}
+  document.getElementById('mp-verdict').innerHTML=verdict;
   document.getElementById('m-preview').style.display='block';
 }
 function saveTrip(){
@@ -863,12 +1059,12 @@ function saveTrip(){
   const obj={id:editingId||nextId++,name,s:toS(s),e:toS(e),hpd:document.getElementById('m-hpd').value,status:document.getElementById('m-status').value,dest:document.getElementById('m-dest').value.trim(),notes:document.getElementById('m-notes').value.trim(),adjustments:ea};
   if(editingId){const i=TRIPS.findIndex(t=>t.id===editingId);if(i>-1)TRIPS[i]=obj;}
   else TRIPS.push(obj);
-  localSave();closeModal();renderAll();
+  persist();closeModal();renderAll();
 }
 function deleteTrip(){
   if(!editingId||!confirm('Delete this trip?'))return;
   TRIPS=TRIPS.filter(t=>t.id!==editingId);
-  localSave();closeModal();renderAll();
+  persist();closeModal();renderAll();
 }
 
 // Cards
@@ -879,8 +1075,16 @@ function buildCard(t,container){
   const days=getTripDays(t);const sd=fromS(t.s),ed=fromS(t.e);
   const barCls='tc-bar '+(past?'past':t.status||'approved');
   const badgeCls='tc-badge badge-'+(past?'past':t.status||'approved');
+  let feas='';
+  if(!past&&hrs>0){
+    const pm=buildPTOMap(t.id);
+    const bef=getBalAt(t.s-1,pm);const aft=bef-hrs;
+    const cls=aft>=40?'feas-ok':aft>=0?'feas-warn':'feas-bad';
+    const word=aft>=40?'comfortable':aft>=0?'tight':'over limit';
+    feas=`<div class="tc-feas ${cls}" title="Projected balance the day this trip starts, minus this trip">proj ${aft.toFixed(1)}h after · ${word}</div>`;
+  }
   const el=document.createElement('div');el.className='tc'+(past?' past':'');
-  el.innerHTML=`<div class="${barCls}"></div><div class="tc-edit"><svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8.5 1.5l2 2L4 10H2v-2L8.5 1.5z"/></svg></div><span class="${badgeCls}">${hrs===0?'holiday':past?'past':t.status}</span><div class="tc-name">${t.name}</div><div class="tc-dates">${fmtS(sd)} → ${fmtS(ed)}</div><div class="tc-stats"><div class="tc-stat"><div class="n">${hrs.toFixed(0)}</div><div class="u">hrs PTO</div></div><div class="tc-stat"><div class="n">${days}</div><div class="u">work days</div></div>${hrs>0?`<div class="tc-stat"><div class="n">${(hrs/8).toFixed(1)}</div><div class="u">day equiv</div></div>`:''}</div>${adjusted?`<div class="tc-adjusted">adjusted from ${base.toFixed(0)}h base</div>`:''}<div id="wx-${t.id}"></div>`;
+  el.innerHTML=`<div class="${barCls}"></div><div class="tc-edit"><svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8.5 1.5l2 2L4 10H2v-2L8.5 1.5z"/></svg></div><span class="${badgeCls}">${hrs===0?'holiday':past?'past':t.status}</span><div class="tc-name">${t.name}</div><div class="tc-dates">${fmtS(sd)} → ${fmtS(ed)}</div><div class="tc-stats"><div class="tc-stat"><div class="n">${hrs.toFixed(0)}</div><div class="u">hrs PTO</div></div><div class="tc-stat"><div class="n">${days}</div><div class="u">work days</div></div>${hrs>0?`<div class="tc-stat"><div class="n">${(hrs/8).toFixed(1)}</div><div class="u">day equiv</div></div>`:''}</div>${feas}${adjusted?`<div class="tc-adjusted">adjusted from ${base.toFixed(0)}h base</div>`:''}<div id="wx-${t.id}"></div>`;
   el.onclick=()=>openModal(t);container.appendChild(el);
   if(t.dest&&!past)fetchWeather(t.dest,toISO(sd),toISO(ed),document.getElementById('wx-'+t.id));
 }
@@ -909,16 +1113,26 @@ function renderMetrics(){
   let ytd=0;for(let s=ys;s<=TSERIAL;s++){if(pm[s])ytd+=pm[s];}
   const nxt=[...TRIPS].filter(t=>t.e>=TSERIAL).sort((a,b)=>a.s-b.s)[0];
   const nxtDays=nxt?Math.max(0,nxt.s-TSERIAL):null;
+  const accLbl=CFG.accrualPer===14?'hrs per 2 weeks':'hrs per '+CFG.accrualPer+' days';
+  const low=lowestProjected(pm);
+  const na=nextAccrual();
   document.getElementById('dash-metrics').innerHTML=`
     <div class="mc" style="background:var(--red)"><div class="lbl" style="color:rgba(255,255,255,.7)">Current balance</div><div class="val" style="color:#fff">${cur.toFixed(1)}h</div><div class="sub" style="color:rgba(255,255,255,.6)">${(cur/8).toFixed(1)} days equiv</div></div>
-    <div class="mc"><div class="lbl">Accrual rate</div><div class="val">6.15</div><div class="sub">hrs per 2 weeks</div></div>
+    <div class="mc"><div class="lbl">Accrual rate</div><div class="val">${(+CFG.accrual).toFixed(2)}</div><div class="sub">${accLbl}</div></div>
+    <div class="mc"><div class="lbl">Next accrual</div><div class="val">${na.days}<span style="font-size:12px;font-weight:500"> ${na.days===1?'day':'days'}</span></div><div class="sub">+${(+CFG.accrual).toFixed(2)}h on ${fmtS(fromS(na.serial))}</div></div>
+    <div class="mc ${low.bal<0?'warn':''}"><div class="lbl">Lowest projected</div><div class="val">${low.bal.toFixed(1)}h</div><div class="sub">around ${fmtS(fromS(low.serial))}</div></div>
     <div class="mc ${ytd>80?'warn':''}"><div class="lbl">Used YTD</div><div class="val">${ytd.toFixed(0)}h</div><div class="sub">${(ytd/8).toFixed(1)} days</div></div>
     <div class="mc"><div class="lbl">Next trip</div><div class="val" style="font-size:${nxt?'12px':'21px'}">${nxt?nxt.name:'None planned'}</div><div class="sub">${nxt?(nxtDays>0?nxtDays+' days away':'In progress'):'--'}</div></div>
   `;
   const al=document.getElementById('dash-alerts');al.innerHTML='';
   if(cur<0)al.innerHTML+='<div class="alert danger">Balance negative ('+cur.toFixed(1)+'h). Limit: '+CFG.negLimit+'h.</div>';
-  else if(cur<20)al.innerHTML+='<div class="alert warn">Balance is low — '+cur.toFixed(1)+'h remaining.</div>';
-  if(cur>=CFG.cap-10)al.innerHTML+='<div class="alert ok">Near '+CFG.cap+'h cap — plan more time off.</div>';
+  else if(cur<20)al.innerHTML+='<div class="alert warn">Balance is low, '+cur.toFixed(1)+'h remaining.</div>';
+  if(cur>=CFG.cap-10)al.innerHTML+='<div class="alert ok">Near '+CFG.cap+'h cap. Plan more time off.</div>';
+  const cyEnd=getBalAt(toS(new Date(TODAY.getFullYear(),11,31)),pm);
+  const cyExcess=Math.max(0,cyEnd-CFG.rolloverCap);
+  if(cyExcess>0)al.innerHTML+=`<div class="alert warn">Use it or lose it: on track to forfeit ${cyExcess.toFixed(1)}h (${(cyExcess/8).toFixed(1)} days) over the ${CFG.rolloverCap}h rollover cap. Take time off before Dec 31, ${TODAY.getFullYear()}.</div>`;
+  const ov=findOverlaps();
+  ov.slice(0,3).forEach(o=>{const ds=o.days.map(x=>fmtS(fromS(x))).join(', ');al.innerHTML+=`<div class="alert warn">Overlap: ${o.a.name} and ${o.b.name} share ${o.days.length} work day${o.days.length>1?'s':''} (${ds}). Counted once.</div>`;});
   if(SYNC.bal!==null&&SYNC.date){const drift=cur-SYNC.bal;al.innerHTML+=`<div class="alert info">Synced from ${fmtD(fromS(SYNC.date))} (${SYNC.bal.toFixed(1)}h). Drift since sync: ${drift>=0?'+':''}${drift.toFixed(1)}h.</div>`;}
   document.getElementById('proj-pill').innerHTML=`Projecting to <strong>${fmtD(fromS(PROJ_END))}</strong>`;
 }
@@ -929,7 +1143,7 @@ function renderRollover(){
     const eb=getBalAt(toS(new Date(y,11,31)),pm);
     const excess=Math.max(0,eb-CFG.rolloverCap);
     const pct=Math.min(100,Math.round(eb/CFG.cap*100));
-    el.innerHTML+=`<div class="rollover-block"><div class="rollover-row"><span>${y} year-end</span><span style="color:var(--ink);font-weight:600">${eb.toFixed(1)}h projected</span></div><div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${excess>0?'var(--red)':'var(--grn)'}"></div></div><div class="rollover-note" style="color:${excess>0?'var(--red)':'var(--grn)'}">${excess>0?excess.toFixed(1)+'h would be lost above '+CFG.rolloverCap+'h cap':'Safe — under '+CFG.rolloverCap+'h rollover cap'}</div></div>`;
+    el.innerHTML+=`<div class="rollover-block"><div class="rollover-row"><span>${y} year-end</span><span style="color:var(--ink);font-weight:600">${eb.toFixed(1)}h projected</span></div><div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${excess>0?'var(--red)':'var(--grn)'}"></div></div><div class="rollover-note" style="color:${excess>0?'var(--red)':'var(--grn)'}">${excess>0?'Take '+excess.toFixed(1)+'h ('+(excess/8).toFixed(1)+' days) off before Dec 31, '+y+' or you forfeit it above the '+CFG.rolloverCap+'h cap':'Safe, under the '+CFG.rolloverCap+'h rollover cap'}</div></div>`;
   }
 }
 let mainChart,tlChart,tripChart;
@@ -1033,9 +1247,9 @@ function addLog(){
   if(!d||!hrs)return;
   LOGS.push({s:toS(d),hrs,note});LOGS.sort((a,b)=>a.s-b.s);
   document.getElementById('log-date').value='';document.getElementById('log-note').value='';
-  localSave();renderAll();
+  persist();renderAll();
 }
-function delLog(i){LOGS.splice(i,1);localSave();renderAll();}
+function delLog(i){LOGS.splice(i,1);persist();renderAll();}
 function simCalc(){
   const s=fromISO(document.getElementById('sim-start').value);
   const e=fromISO(document.getElementById('sim-end').value);
@@ -1057,7 +1271,7 @@ function saveSimTrip(){
   const hpd=document.getElementById('sim-hpd').value;
   if(!s||!e||e<s)return;
   TRIPS.push({id:nextId++,name,s:toS(s),e:toS(e),hpd,status:'tentative',dest:'',notes:'',adjustments:{}});
-  localSave();clearSim();renderAll();showTab('trips');
+  persist();clearSim();renderAll();showTab('trips');
 }
 function checkBal(){
   const d=fromISO(document.getElementById('bal-date').value);if(!d)return;
@@ -1099,11 +1313,12 @@ function initSettingsFields(){
   document.getElementById('set-apikey').value=CLOUD_KEY;
   document.getElementById('set-binid').value=CLOUD_BIN;
   if(CLOUD_KEY&&CLOUD_BIN)setCloudStatus('connected','Connected — Bin ID: '+CLOUD_BIN.substring(0,8)+'…');
+  populateHolYears();renderHolidayList();
 }
 function setQR(y){document.getElementById('set-proj-end').value=toISO(new Date(TODAY.getFullYear()+y,TODAY.getMonth(),TODAY.getDate()));}
 function saveProjRange(){
   const d=fromISO(document.getElementById('set-proj-end').value);if(!d)return;
-  PROJ_END=toS(d);localSave();renderAll();
+  PROJ_END=toS(d);persist();renderAll();
   document.getElementById('proj-confirm').textContent='Updated to '+fmtD(d);
   setTimeout(()=>{document.getElementById('proj-confirm').textContent='';},3000);
 }
@@ -1111,14 +1326,14 @@ function syncBalance(){
   const bal=parseFloat(document.getElementById('set-bal').value);
   const d=fromISO(document.getElementById('set-bal-date').value);
   if(isNaN(bal)||!d)return;
-  SYNC={bal,date:toS(d)};localSave();renderAll();
+  SYNC={bal,date:toS(d)};persist();renderAll();
   document.getElementById('sync-badge').textContent='synced '+fmtS(d);
   document.getElementById('sync-badge').className='sync-badge synced';
   const pm=buildPTOMap();const cur=getBalAt(TSERIAL,pm);
   document.getElementById('sync-drift').textContent=`Started ${bal.toFixed(1)}h on ${fmtD(d)} → projected ${cur.toFixed(1)}h today.`;
 }
 function clearSync(){
-  SYNC={bal:null,date:null};localSave();renderAll();
+  SYNC={bal:null,date:null};persist();renderAll();
   document.getElementById('sync-badge').textContent='not synced';
   document.getElementById('sync-badge').className='sync-badge stale';
   document.getElementById('sync-drift').textContent='';
@@ -1129,7 +1344,7 @@ function saveSettings(){
   CFG.cap=parseFloat(document.getElementById('set-cap').value)||CFG.cap;
   CFG.negLimit=parseFloat(document.getElementById('set-neg').value)||CFG.negLimit;
   CFG.rolloverCap=parseFloat(document.getElementById('set-rollover').value)||CFG.rolloverCap;
-  localSave();renderAll();
+  persist();renderAll();
 }
 function exportSummary(){
   const pm=buildPTOMap();const cur=getBalAt(TSERIAL,pm);
@@ -1146,7 +1361,7 @@ function exportSummary(){
   });
   const html=`<!DOCTYPE html><html><head><title>PTO Summary — ${fmtD(TODAY)}</title><meta charset="UTF-8"><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:'Helvetica Neue',Arial,sans-serif;padding:40px;color:#1a1a1a;max-width:860px;margin:0 auto}h1{font-size:22px;font-weight:600;margin-bottom:4px;letter-spacing:-.3px}.sub{color:#888;font-size:12px;margin-bottom:28px;font-family:monospace}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:28px}.card{background:#f5f5f4;border-radius:9px;padding:15px}.card .l{font-size:10px;color:#888;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px;font-family:monospace}.card .v{font-size:21px;font-weight:600}h2{font-size:14px;font-weight:600;margin:24px 0 12px;padding-top:22px;border-top:1px solid #eee}table{width:100%;border-collapse:collapse;font-size:12px;font-family:monospace}th{text-align:left;padding:8px 10px;background:#f5f5f4;font-size:10px;color:#666;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid #e5e5e5}td{padding:9px 10px;border-bottom:1px solid #f0f0f0}tr:last-child td{border-bottom:none}.badge{display:inline-block;font-size:10px;padding:2px 7px;border-radius:4px;font-weight:500}.ap{background:#FAEEE8;color:#8B1A1A}.rq{background:#FAEEDA;color:#854F0B}.tn{background:#f5f5f4;color:#666}@media print{body{padding:24px}@page{margin:1.5cm}}</style></head><body>
   <h1>PTO Summary</h1><div class="sub">Generated ${fmtD(TODAY)} &nbsp;·&nbsp; Walton Roberts &nbsp;·&nbsp; Brown &amp; Root Industrial Services</div>
-  <div class="grid"><div class="card"><div class="l">Current balance</div><div class="v">${cur.toFixed(1)}h</div></div><div class="card"><div class="l">Accrual rate</div><div class="v">6.15h / 2wks</div></div><div class="card"><div class="l">Balance cap</div><div class="v">${CFG.cap}h</div></div></div>
+  <div class="grid"><div class="card"><div class="l">Current balance</div><div class="v">${cur.toFixed(1)}h</div></div><div class="card"><div class="l">Accrual rate</div><div class="v">${(+CFG.accrual).toFixed(2)}h / ${CFG.accrualPer===14?'2wks':CFG.accrualPer+'d'}</div></div><div class="card"><div class="l">Balance cap</div><div class="v">${CFG.cap}h</div></div></div>
   <h2>Upcoming trips</h2>
   <table><thead><tr><th>Trip</th><th>Start</th><th>End</th><th>Status</th><th>PTO hrs</th><th>Destination</th></tr></thead><tbody>${upcoming.map(t=>`<tr><td>${t.name}</td><td>${fmtS(fromS(t.s))}</td><td>${fmtS(fromS(t.e))}</td><td><span class="badge ${t.status==='approved'?'ap':t.status==='requested'?'rq':'tn'}">${t.status}</span></td><td>${getTripHrs(t).toFixed(1)}h</td><td>${t.dest||'—'}</td></tr>`).join('')}</tbody></table>
   <h2>Year-over-year summary</h2>
@@ -1154,6 +1369,115 @@ function exportSummary(){
   </body></html>`;
   const w=window.open('','_blank');if(w){w.document.write(html);w.document.close();setTimeout(()=>w.print(),400);}
 }
+// ── HOLIDAY EDITOR ───────────────────────────────────────────────────
+function populateHolYears(){
+  const sel=document.getElementById('hol-year');if(!sel)return;
+  const cur=sel.value||String(TODAY.getFullYear());
+  const y0=TODAY.getFullYear()-1,y1=fromS(PROJ_END).getFullYear()+1;
+  sel.innerHTML='';
+  for(let y=y0;y<=y1;y++){const o=document.createElement('option');o.value=y;o.textContent=y;sel.appendChild(o);}
+  sel.value=cur;
+}
+function renderHolidayList(){
+  const sel=document.getElementById('hol-year');const list=document.getElementById('hol-list');
+  if(!sel||!list)return;
+  const y=parseInt(sel.value)||TODAY.getFullYear();
+  const rows=HOLS.filter(h=>fromS(h.s).getFullYear()===y);
+  if(!rows.length){list.innerHTML='<p style="font-size:11px;color:var(--ink3);font-family:var(--mono)">No holidays this year.</p>';return;}
+  list.innerHTML=rows.map(h=>`<div class="hol-row"><span class="hd">${fmtS(fromS(h.s))}</span><span>${h.n}</span><button class="hol-del" title="Remove" onclick="removeHoliday(${h.s})">&#215;</button></div>`).join('');
+}
+function removeHoliday(s){
+  // If it is a custom holiday, drop it from custom. Otherwise add to removed list.
+  const ci=(CFG.holidayCustom||[]).findIndex(h=>h.s===s);
+  if(ci>-1)CFG.holidayCustom.splice(ci,1);
+  else if(!(CFG.holidayRemoved||[]).includes(s))CFG.holidayRemoved.push(s);
+  rebuildHolidays();persist();renderAll();renderHolidayList();
+}
+function addHoliday(){
+  const d=fromISO(document.getElementById('hol-add-date').value);
+  const n=document.getElementById('hol-add-name').value.trim()||'Holiday';
+  if(!d)return;
+  const s=toS(d);
+  // un-remove if it was removed, and add as custom
+  CFG.holidayRemoved=(CFG.holidayRemoved||[]).filter(x=>x!==s);
+  if(!(CFG.holidayCustom||[]).some(h=>h.s===s))CFG.holidayCustom.push({s,n});
+  document.getElementById('hol-add-date').value='';document.getElementById('hol-add-name').value='';
+  document.getElementById('hol-year').value=d.getFullYear();
+  rebuildHolidays();persist();renderAll();renderHolidayList();
+}
+
+// ── FILE DOWNLOAD HELPER ─────────────────────────────────────────────
+function downloadFile(name,content,mime){
+  const blob=new Blob([content],{type:mime});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download=name;
+  document.body.appendChild(a);a.click();
+  setTimeout(()=>{document.body.removeChild(a);URL.revokeObjectURL(url);},500);
+}
+
+// ── CALENDAR EXPORT (.ics) ───────────────────────────────────────────
+function icsDate(s){const d=fromS(s);return d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');}
+function icsEsc(t){return(t||'').replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n');}
+function icsFold(line){
+  if(line.length<=75)return line;
+  let out=line.slice(0,75),rest=line.slice(75);
+  while(rest.length>74){out+='\r\n '+rest.slice(0,74);rest=rest.slice(74);}
+  return out+'\r\n '+rest;
+}
+function exportICS(){
+  const trips=TRIPS.filter(t=>t.status==='approved').sort((a,b)=>a.s-b.s);
+  const conf=document.getElementById('ics-confirm');
+  if(!trips.length){if(conf)conf.textContent='No approved trips to export.';return;}
+  const stamp=new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';
+  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//PTO Tracker//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH'];
+  trips.forEach(t=>{
+    const hrs=getTripHrs(t);
+    lines.push('BEGIN:VEVENT');
+    lines.push('UID:pto-'+t.id+'-'+t.s+'@ptotracker');
+    lines.push('DTSTAMP:'+stamp);
+    lines.push('DTSTART;VALUE=DATE:'+icsDate(t.s));
+    lines.push('DTEND;VALUE=DATE:'+icsDate(t.e+1)); // DTEND is exclusive for all-day events
+    lines.push('SUMMARY:'+icsEsc(t.name+' (PTO)'));
+    if(t.dest)lines.push('LOCATION:'+icsEsc(t.dest));
+    lines.push('DESCRIPTION:'+icsEsc((t.notes?t.notes+'. ':'')+hrs.toFixed(1)+'h PTO'));
+    lines.push('TRANSP:OPAQUE');
+    lines.push('END:VEVENT');
+  });
+  lines.push('END:VCALENDAR');
+  const ics=lines.map(icsFold).join('\r\n')+'\r\n';
+  downloadFile('pto-trips-'+toISO(TODAY)+'.ics',ics,'text/calendar');
+  if(conf){conf.textContent='Exported '+trips.length+' approved trip'+(trips.length>1?'s':'')+'.';setTimeout(()=>{conf.textContent='';},4000);}
+}
+
+// ── BACKUP & RESTORE ─────────────────────────────────────────────────
+function exportBackup(){
+  const data={app:'pto-tracker',version:5,exportedAt:new Date().toISOString(),trips:TRIPS,logs:LOGS,settings:CFG,sync:SYNC,nextId,projEnd:PROJ_END};
+  downloadFile('pto-backup-'+toISO(TODAY)+'.json',JSON.stringify(data,null,2),'application/json');
+  const c=document.getElementById('backup-confirm');if(c){c.textContent='Backup downloaded.';setTimeout(()=>{c.textContent='';},4000);}
+}
+function importBackup(ev){
+  const file=ev.target.files&&ev.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try{
+      const data=JSON.parse(reader.result);
+      if(!data.trips||!Array.isArray(data.trips))throw new Error('Not a valid backup file.');
+      if(!confirm('Import this backup? It will replace the data currently on this device.'))return;
+      TRIPS=data.trips.map(t=>({adjustments:{},dest:'',...t}));
+      if(data.logs)LOGS=data.logs;
+      if(data.settings)CFG=data.settings;
+      if(data.sync)SYNC=data.sync;
+      if(data.nextId)nextId=data.nextId;
+      if(data.projEnd)PROJ_END=data.projEnd;
+      normalizeCFG();rebuildHolidays();
+      persist();renderAll();initSettingsFields();
+      const c=document.getElementById('backup-confirm');if(c){c.textContent='Backup imported. '+TRIPS.length+' trips loaded.';setTimeout(()=>{c.textContent='';},5000);}
+    }catch(e){alert('Import failed: '+e.message);}
+    finally{ev.target.value='';}
+  };
+  reader.readAsText(file);
+}
+
 function showTab(id){
   document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));
   document.querySelectorAll('.nav-item,.bnav-item').forEach(t=>t.classList.remove('on'));
@@ -1169,6 +1493,7 @@ function showTab(id){
 document.querySelectorAll('.modal-overlay').forEach(o=>{o.addEventListener('click',e=>{if(e.target===o)o.classList.remove('open');});});
 document.getElementById('sb-date').textContent=fmtD(TODAY);
 if(CLOUD_KEY&&CLOUD_BIN){cloudConnected=true;setCloudStatus('connected','Connected — Bin ID: '+CLOUD_BIN.substring(0,8)+'…');}
+updateSyncIndicator();
 function renderAll(){
   renderMetrics();renderUpcoming();renderAllTrips();renderRollover();renderLogs();renderCalendar();buildTLBtns();
   if(document.getElementById('tab-summary').classList.contains('on')){renderSummary();setTimeout(renderTripChart,80);}
@@ -1176,6 +1501,11 @@ function renderAll(){
   setTimeout(renderMainChart,80);
 }
 renderAll();
+// Auto pull on open, then reconcile
+initSync();
+// Best-effort flush of pending changes when the app is hidden or closed
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&DIRTY)pushToCloud({silent:true});});
+window.addEventListener('pagehide',()=>{if(DIRTY)pushToCloud({silent:true});});
 </script>
 </body>
 </html>
